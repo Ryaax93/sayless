@@ -27,6 +27,9 @@ Code métier unique, partagé par l’API de la boutique (`functions/api/[[path]
 | `src/email.mjs` | E-mails clients par Resend, chiffrés dans la file d’envoi |
 | `src/push.mjs` | Notifications sur l’iPhone (Web Push, RFC 8291, VAPID), sans service payant |
 | `src/routes.mjs` | Routage HTTP et tâches planifiées |
+| `src/boxtal.mjs` | Client Boxtal limité au Sandbox (API v3, devis v1), erreurs classées, signature des webhooks |
+| `src/shipping.mjs` | Points relais Boxtal (cache D1), bordereaux sans double achat, suivi, abonnements, tarifs simulés, réglages d’expédition |
+| `migrations/0012_boxtal_sandbox.sql` | Cache des points relais, bordereaux, événements Boxtal, réglages d’expédition (Boxtal coupé par défaut) |
 
 ## Commandes
 
@@ -38,8 +41,8 @@ npm run check:cloudflare  # compilation du Worker et des Functions, sans envoi
 
 ## État réel
 
-- Testé : D1 locale et moteur Cloudflare local (workerd) ; STUDIO dans Chrome avec un authentificateur Face ID virtuel (`tests/browser/studio_e2e.py`). Stripe, transporteur, points relais, Discord, Resend et les services de notification sont **simulés** dans les tests.
-- Non testé : Cloudflare réel, Stripe en mode test réel, transporteur, e-mails réels, notifications sur un vrai iPhone, Safari. Rien n’est déployé.
+- Testé : D1 locale et moteur Cloudflare local (workerd) ; STUDIO dans Chrome avec un authentificateur Face ID virtuel (`tests/browser/studio_e2e.py`). Stripe, Boxtal (points relais, bordereaux, suivi, devis), Discord, Resend et les services de notification sont **simulés** dans les tests.
+- Non testé : Stripe en mode test réel, Sandbox Boxtal réel, e-mails réels, Safari. Rien n’est déployé par Claude ; le fondateur a mis à jour Cloudflare TEST en `c8e9a33` et constaté la réception sur son iPhone.
 - Fermé par défaut : boutique en pause, paiements coupés, inventaire non confirmé.
 
 ## Règles

@@ -17,6 +17,7 @@ Tous les écrans de la maquette sont branchés sur la base : aucun chiffre inven
 | Drops | Drop en cours, quantités reçues et offertes déclarées, brouillons de produits invisibles côté boutique ; codes promo non pris en charge (affiché) |
 | Performances | Ventes, tentatives et abandons, conversion de la boutique 2.0, ventes 1.0, relais ou domicile, ventes par taille ; visites non mesurées (affiché) |
 | Notifications | Centre de notifications, lecture, résolution ; activation sur l’iPhone (Web Push) |
+| Expéditions (Boxtal Sandbox) | Mode Sandbox ou coupé (Face ID), connexion, suivi automatique, offres et colis, expéditeur chiffré, simulation des tarifs, bordereaux à vérifier, bordereau d’essai ; section bordereau dans chaque commande (création, PDF, suivi, annulation, sous Face ID). Détail : `docs/BOXTAL.md` |
 | Santé du site | Contrôles réels (base, tâches automatiques, Stripe, Discord, iPhone, e-mails, file d’envoi, sauvegardes, conservation), prérequis d’ouverture, copies chiffrées à télécharger |
 | Historique | Journal des actions, impossible à modifier ou effacer |
 | Réglages | Ouverture et pause (refusée tant qu’un prérequis bloquant manque), CGV versionnées, seuil de stock bas, lien 1.0, codes de secours, appareils |

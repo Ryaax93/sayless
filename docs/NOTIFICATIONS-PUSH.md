@@ -389,7 +389,7 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 
 Base D1, secrets, sauvegardes, Face ID et codes de secours sont conservés :
 
-- La base n'est pas recréée. Les migrations manquantes parmi `0009`, `0010` et `0011` n'ajoutent que des tables et des colonnes.
+- La base n'est pas recréée. Les migrations manquantes parmi `0009` à `0012` n'ajoutent que des tables, des colonnes et des réglages par défaut (`0012` : expéditions Boxtal, coupées par défaut).
 - Les secrets ne sont ni régénérés ni renvoyés : Discord, Stripe TEST, Resend et clés VAPID restent en place.
 - Les réglages faits avec `reglage` sont conservés.
 - Les sauvegardes, les appareils Face ID et les codes de secours ne sont pas touchés.
