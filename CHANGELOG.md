@@ -16,11 +16,12 @@ Mission du fondateur du 28 novembre à 23 h, après le GO de Work sur `c8e9a33` 
   - annulation avant dépôt ; PDF demandé à chaque ouverture sous Face ID, jamais stocké ;
   - bordereau d'essai sans commande, de l'expéditeur vers lui-même.
 - **Suivi automatique :** webhook signé `/webhooks/boxtal`, abonnements créés depuis STUDIO sans doublon, relève de secours de 3 colis toutes les 10 min. Étapes expédiée, remise et retournée posées une seule fois ; lien du transporteur gardé seulement en https et sur un domaine connu.
+- **Panne pendant un webhook :** réponse 500, événement non marqué traité, renvoi de Boxtal appliqué une seule fois. `trackingUpdate` émet au renvoi la notification de suivi manquée (base indisponible entre l'étape et la notification), jamais deux fois.
 - **Notifications :** Discord (#expéditions, #alertes), iPhone ; e-mail « Ta commande est en route » complété par « Suivre le colis : <lien> ».
 - **STUDIO** (Plus › Expéditions) : connexion, mode Sandbox ou Coupé, suivi automatique, offres et colis, expéditeur chiffré, simulation des tarifs face à 4,90 € et 8,50 €, bordereaux à vérifier, bordereau d'essai. Section bordereau dans chaque commande. Direction artistique inchangée : classes et composants existants uniquement.
 - **Assistant TEST :** secrets `BOXTAL_SANDBOX_ACCESS_KEY` et `BOXTAL_SANDBOX_SECRET_KEY` ; commande `boxtal-webhook` (secret créé sur le PC, jamais affiché).
 - **Offre gratuite :** webhook de suivi 10 requêtes D1, aucun appel externe ; bundles 1 153 Kio (Worker) et 160 Kio (fonctions de la boutique) ; aucun `nodejs_compat`.
-- **Tests :** `tests/backend/boxtal.test.mjs`, B01 à B22, contre un Boxtal simulé (dans `test:backend`, CI Linux et Windows) ; recette Chrome de STUDIO complétée (bordereau à vérifier, bordereau créé, écran Expéditions). T03 attend le nouveau champ `shipping` de `/health`.
+- **Tests :** `tests/backend/boxtal.test.mjs`, B01 à B23, contre un Boxtal simulé (dans `test:backend`, CI Linux et Windows) ; recette Chrome de STUDIO complétée (bordereau à vérifier, bordereau créé, écran Expéditions). T03 attend le nouveau champ `shipping` de `/health`.
 - **Contre-audit Apple Push de Work (`df398ee`) intégré :** `test:review:apple` en CI et dans le bloc A ; formulation « refusés à coup sûr » corrigée dans `docs/NOTIFICATIONS-PUSH.md` et ce journal.
 - **Non testé :** le vrai Sandbox Boxtal (authentification, forme des réponses, offres du compte, signature réelle, devis v1 avec les clés v3), la recherche depuis la boutique hébergée, le temps de calcul hébergé. La carte de la boutique reste à Work (proposition : `docs/BOXTAL.md`, section 7).
 - Aucun déploiement ni fusion. Rien sur `main`, `v2`, le DNS, la boutique publique, Stripe réel ou Boxtal production.

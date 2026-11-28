@@ -269,7 +269,7 @@ Mission du fondateur après le GO de Work sur `c8e9a33` (TEST mis à jour, réce
 | Points relais de la boutique | `deps.relays` raccordé : recherche par offre, cache D1 de 6 h, point revérifié au paiement (moins de 24 h), champs de carte additifs (v1.6) | B02, B03 |
 | Bordereaux fictifs depuis STUDIO | Migration 0012 additive, réservation avant l'appel, index unique, Face ID, PDF jamais stocké, bordereau d'essai sans commande | B04, B05, B14, B20, B22 |
 | Réponses incertaines | « À vérifier », jamais racheté ; webhook portant l'identifiant externe ; décision du fondateur avec lecture chez Boxtal ; Worker arrêté pendant l'appel | B06, B07, B08 |
-| Suivi automatique | Webhook signé `x-bxt-signature`, relève de secours bornée, étapes uniques, e-mail « en route » avec lien | B10, B11, B12 |
+| Suivi automatique | Webhook signé `x-bxt-signature`, relève de secours bornée, étapes uniques, e-mail « en route » avec lien ; webhook reçu pendant une panne renvoyé et appliqué une fois, notification comprise | B10, B11, B12, B23 |
 | Annulation | Avant dépôt seulement ; issue inconnue relue chez Boxtal | B13 |
 | Tarifs | Devis v1 du Sandbox (la v3 n'en a pas), marges face à 4,90 € et 8,50 € | B15 |
 | Offre gratuite | Webhook : 10 requêtes D1, aucun appel ; relève : 3 colis par passage, budgétés | B12, B17 |

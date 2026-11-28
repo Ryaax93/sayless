@@ -6,7 +6,7 @@
 
 | Demande | Où | État réel |
 | --- | --- | --- |
-| API Boxtal v3 | `backend/src/boxtal.mjs` | Client Sandbox uniquement : points relais, commandes d'expédition, bordereaux, suivi, abonnements aux webhooks. Testé contre un Boxtal simulé (22 scénarios). |
+| API Boxtal v3 | `backend/src/boxtal.mjs` | Client Sandbox uniquement : points relais, commandes d'expédition, bordereaux, suivi, abonnements aux webhooks. Testé contre un Boxtal simulé (23 scénarios). |
 | Points relais de la boutique | `backend/src/shipping.mjs`, `GET /api/relay-points` | Raccordé à Boxtal (offre « point relais » de STUDIO). Le sélecteur en liste de la boutique de Work fonctionne sans changement. **La carte reste à intégrer par Work** (section 7). |
 | Tarifs de livraison | STUDIO › Plus › Expéditions | Simulation par le devis Sandbox (API v1 : la v3 n'a pas de devis) ; marge face à 4,90 € et 8,50 €. Les prix payés par le client ne changent pas. |
 | Bordereaux fictifs | STUDIO, détail d'une commande, et bordereau d'essai dans Expéditions | Sous Face ID ; un seul bordereau actif par commande. |
@@ -113,6 +113,8 @@ Chaque étape n'est posée qu'une fois, et seulement pour une commande payée (�
 
 Les messages de Boxtal ne sont jamais relayés tels quels : seuls le statut, un code court et le nom du champ sont gardés.
 
+Webhook reçu pendant une panne de la base : réponse 500, l'événement n'est pas marqué traité et Boxtal le renvoie. Au renvoi, chaque effet reste unique (étape, e-mail, notification) ; une notification manquée au premier passage est émise à ce moment-là (B23).
+
 ## 5. Données et secrets
 
 - **Aucune donnée de client** dans les tables de Boxtal, le journal, Discord, l'iPhone ou les sauvegardes du cache. Les coordonnées restent chiffrées dans `order_contacts` et ne sont déchiffrées en mémoire que pour l'appel qui crée le bordereau.
@@ -151,7 +153,7 @@ Deux options, à trancher avec le fondateur :
 
 ## 8. Tests
 
-`tests/backend/boxtal.test.mjs` (dans `npm run test:backend`, CI Linux et Windows) contient 22 scénarios contre un Boxtal simulé (`tests/backend/boxtal-sim.mjs`) :
+`tests/backend/boxtal.test.mjs` (dans `npm run test:backend`, CI Linux et Windows) contient 23 scénarios contre un Boxtal simulé (`tests/backend/boxtal-sim.mjs`) :
 
 | Tests | Ce qui est vérifié |
 | --- | --- |
@@ -173,6 +175,7 @@ Deux options, à trancher avec le fondateur :
 | B20 | Livraison à domicile |
 | B21 | Requête jamais partie, confirmation en retard |
 | B22 | Bordereau d'essai |
+| B23 | Webhook trop grand, illisible, ou reçu pendant une panne : renvoi appliqué une seule fois |
 
 Recette navigateur de STUDIO (`tests/browser/studio_e2e.py`, Chrome) : bordereau « à vérifier » tranché sous Face ID, bordereau créé avec suivi, écran Expéditions. Aucune erreur, aucune violation CSP.
 

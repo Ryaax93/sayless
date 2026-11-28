@@ -45,6 +45,8 @@ const RANK_SQL = (c) => `CASE ${c} WHEN 'label' THEN 0 WHEN 'in_transit' THEN 1 
   WHEN 'delivered' THEN 3 WHEN 'returned' THEN 3 END`;
 
 // Les statuts n'avancent que dans un sens ; en point relais, « livré » signifie « retiré ».
+// Statut déjà atteint : la notification n'est émise que si elle manque (traitement précédent arrêté
+// entre la mise à jour et la notification, base indisponible ; le transporteur renvoie l'événement).
 export async function trackingUpdate(env, orderId, status, deps) {
   const { db } = env;
   const now = deps.now();
@@ -52,9 +54,10 @@ export async function trackingUpdate(env, orderId, status, deps) {
   const done = await batch(db, [sql(db, `UPDATE shipments SET tracking = ?, tracking_at = ?, updated_at = ?
     WHERE order_id = ? AND label_status = 'bought' AND ${RANK_SQL('tracking')} < ${RANK_SQL('?')}`,
   status, now, now, orderId, status)]);
-  if (!done[0].meta.changes) return 0;
-  const row = await one(db, `SELECT s.method, o.number, o.reference FROM shipments s JOIN orders o ON o.id = s.order_id
+  const changed = done[0].meta.changes > 0;
+  const row = await one(db, `SELECT s.method, s.tracking, s.label_status, o.number, o.reference FROM shipments s JOIN orders o ON o.id = s.order_id
     WHERE s.order_id = ?`, orderId);
+  if (!row || (!changed && (row.tracking !== status || row.label_status !== 'bought'))) return 0;
   const name = row.number ? pad4(row.number) : row.reference;
   const texts = {
     in_transit: ['parcel_shipped', `Colis ${name} expédié`, 'Pris en charge par le transporteur.'],
@@ -65,8 +68,9 @@ export async function trackingUpdate(env, orderId, status, deps) {
     returned: ['parcel_returned', `Colis ${name} retourné`, 'Retour à l’expéditeur : contrôle à prévoir.'],
   };
   const [kind, title, body] = texts[status];
+  if (!changed && await one(db, 'SELECT 1 AS x FROM notifications WHERE kind = ? AND ref = ?', kind, orderId)) return 0;
   await deps.notify({ kind, ref: orderId, level: status === 'returned' ? 'warning' : 'info', title, body });
-  return 1;
+  return changed ? 1 : 0;
 }
 
 // Colis disponible en relais depuis plus de N jours : une seule relance.

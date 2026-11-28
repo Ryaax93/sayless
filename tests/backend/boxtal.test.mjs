@@ -616,3 +616,35 @@ test('B22 bordereau d’essai sans commande : expéditeur vers lui-même, un seu
   assert.equal(decided.body.overview.tests[0].state, 'failed');
   assert.equal((await b.sensitive('POST', '/api/admin/orders/00000000-0000-4000-8000-000000000000/label', {})).body.error, 'not_found');
 });
+
+test('B23 webhook : corps trop grand ou illisible refusé ; panne pendant le traitement = 500, événement non marqué traité, renvoi appliqué une seule fois, notification comprise', async () => {
+  const b = await sandbox();
+  b.env.RESEND_API_KEY = 'fixture-seulement';
+  b.env.EMAIL_FROM = 'SAYLESS <recette@example.com>';
+  const id = await b.relayOrder();
+  await b.sensitive('POST', `/api/admin/orders/${id}/label`, {});
+  const lb = await b.label(id);
+  // Signés, mais trop grand (plus de 64 Kio) ou illisible : refusés, rien n'est enregistré.
+  assert.equal((await b.hook(null, { raw: JSON.stringify({ id: 'evt-gros', type: 'TRACKING_CHANGED', pad: 'x'.repeat(70000) }) })).status, 413);
+  assert.equal((await b.hook(null, { raw: '{"id":' })).status, 400);
+  // Panne au milieu du traitement (ici, la notification) : 500 pour que Boxtal renvoie l'événement.
+  const event = b.tracked(lb, 'SHIPPED');
+  const saved = Object.getOwnPropertyDescriptor(b.deps, 'notify');
+  b.deps.notify = async () => { throw new Error('panne simulée'); };
+  const failed = await b.hook(event);
+  assert.deepEqual([failed.status, failed.body.error], [500, 'retry_later']);
+  assert.equal(await b.count('SELECT COUNT(*) FROM boxtal_events'), 0, 'événement non marqué traité : le renvoi sera appliqué');
+  if (saved) Object.defineProperty(b.deps, 'notify', saved); else delete b.deps.notify;
+  const retried = await b.hook(event);
+  assert.deepEqual([retried.status, retried.body.result], [200, 'applied']);
+  assert.equal((await b.hook(event)).body.duplicate, true);
+  // Effets uniques malgré deux traitements : étape « expédiée », e-mail au client, événement, et la
+  // notification « Colis expédié » manquée au premier passage, émise au renvoi.
+  assert.deepEqual([await b.count(`SELECT COUNT(*) FROM order_events WHERE order_id = ? AND kind = 'shipped'`, id),
+    await b.count('SELECT COUNT(*) FROM mail_intents WHERE dedupe = ?', `shipped:${id}`), await b.count('SELECT COUNT(*) FROM boxtal_events'),
+    await b.count(`SELECT COUNT(*) FROM notifications WHERE kind = 'parcel_shipped' AND ref = ?`, id)], [1, 1, 1, 1]);
+  assert.equal((await b.label(id)).tracking_status, 'SHIPPED');
+  // Statut renvoyé plus tard (IN_TRANSIT, même étape) : aucune nouvelle notification.
+  assert.equal((await b.hook(b.tracked(lb, 'IN_TRANSIT', 2))).status, 200);
+  assert.equal(await b.count(`SELECT COUNT(*) FROM notifications WHERE kind = 'parcel_shipped' AND ref = ?`, id), 1);
+});
