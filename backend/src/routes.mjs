@@ -1,6 +1,6 @@
 // Points d'entrée HTTP et tâches planifiées. Un seul backend : la boutique (Pages Functions, même
 // origine /api) et le Worker d'exploitation (webhooks, tâches, STUDIO) appellent ce même code.
-import { ApiError, errorResponse, fail, json, systemClock, getSettings } from './lib.mjs';
+import { ApiError, errorResponse, fail, json, sha256Hex, systemClock, getSettings } from './lib.mjs';
 import { assertSameOrigin, clientHash, rateLimit, readJson, verifyTurnstile } from './security.mjs';
 import { publicStock } from './stock.mjs';
 import { checkoutStatus, createQuote, searchRelays, startCheckout } from './commerce.mjs';
@@ -17,19 +17,24 @@ import { pushSender } from './push.mjs';
 import { termsDocument } from './terms.mjs';
 import { processMailIntents } from './intents.mjs';
 import { createBudget, meteredClient, meteredDb, meteredTransport } from './budget.mjs';
+import { boxtalKeys, boxtalStatus, createBoxtal, verifyBoxtalSignature } from './boxtal.mjs';
+import { applyBoxtalEvent, boxtalRelays, pollShipments, pruneRelayCache, sweepLabels } from './shipping.mjs';
 
 // Contexte d'exécution : liaisons Cloudflare + dépendances injectables (horloge, Stripe, relais).
-// `transport` : fetch utilisé pour Stripe et les envois (compté dans une invocation budgétée).
+// `transport` : fetch utilisé pour Stripe, Boxtal et les envois (compté dans une invocation budgétée).
+// Points relais : Boxtal Sandbox si ses clés sont saisies (actif seulement quand le fondateur l'a
+// activé dans STUDIO) ; sinon aucun fournisseur et le mode relais est refusé (503 relay_unavailable).
 export function createContext(env, overrides = {}) {
   const ctx = { ...env, db: env.DB };
   const transport = overrides.transport ?? fetch;
   const deps = {
     now: systemClock,
     stripe: createStripeClient(env, transport),
-    relays: null, // aucun fournisseur de points relais raccordé : le mode relais est refusé (503)
     channels: configuredChannels(env),
     ...overrides,
   };
+  if (!('boxtal' in overrides)) deps.boxtal = createBoxtal(env, { transport });
+  if (!('relays' in overrides)) deps.relays = deps.boxtal ? boxtalRelays(ctx, deps) : null;
   deps.notify = overrides.notify ?? createNotifier(ctx, deps);
   deps.rateLimit = overrides.rateLimit ?? ((key, limit, windowSeconds) => rateLimit(ctx.db, key, limit, windowSeconds, deps.now()));
   deps.turnstile = overrides.turnstile ?? ((token, ip) => verifyTurnstile(env, token, ip));
@@ -56,6 +61,7 @@ function budgetedContext(env, options = {}, { reserve = 0 } = {}) {
   const overrides = { ...base, budget, transport: meteredTransport(base.transport ?? fetch, budget) };
   if (base.stripe) overrides.stripe = meteredClient(base.stripe, budget); // client fourni tout fait (tests)
   if (base.senders) overrides.senders = meteredClient(base.senders, budget);
+  if (base.boxtal) overrides.boxtal = meteredClient(base.boxtal, budget);
   const { ctx, deps } = createContext({ ...env, DB: meteredDb(env.DB, budget) }, overrides);
   return { ctx, deps, budget };
 }
@@ -180,6 +186,30 @@ export async function handleOps(request, env, options = {}) {
       return json({ error: 'retry_later' }, 500); // Stripe renverra l'événement
     }
   }
+  // Webhooks Boxtal (Sandbox) : signature x-bxt-signature vérifiée sur le corps brut, réponse rapide
+  // (Boxtal attend 2 s et renvoie jusqu'à 10 fois en 24 h) ; un événement d'une commande inconnue
+  // est accepté et noté, sans effet. Aucune donnée de client lue ni écrite ici.
+  if (request.method === 'POST' && url.pathname === '/webhooks/boxtal') {
+    if (!env.BOXTAL_WEBHOOK_SECRET) return json({ error: 'not_configured' }, 503);
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > 65536) return json({ error: 'payload_too_large' }, 413);
+    if (!(await verifyBoxtalSignature(raw, request.headers.get('x-bxt-signature'), env.BOXTAL_WEBHOOK_SECRET))) {
+      return json({ error: 'invalid_signature' }, 401);
+    }
+    const text = new TextDecoder().decode(raw);
+    let event;
+    try {
+      event = JSON.parse(text);
+    } catch {
+      return json({ error: 'invalid_json' }, 400);
+    }
+    const counted = budgetedContext(env, options);
+    try {
+      return json({ received: true, ...(await applyBoxtalEvent(counted.ctx, counted.deps, event, await sha256Hex(text))) });
+    } catch {
+      return json({ error: 'retry_later' }, 500); // Boxtal renverra l'événement
+    }
+  }
   if (request.method === 'GET' && url.pathname === '/health') {
     // Lisible par un service de surveillance externe gratuit : une tâche planifiée arrêtée
     // (« late ») ne peut pas envoyer elle-même d'alerte.
@@ -188,8 +218,10 @@ export async function handleOps(request, env, options = {}) {
     let database = 'ok';
     let scheduler = 'unknown';
     let payments = 'unknown';
+    let shipping = 'unknown';
     try {
       const settings = await getSettings(ctx.db);
+      shipping = boxtalStatus(env, settings).ready ? 'boxtal-sandbox' : 'off';
       const last = Number(settings.cron_last_run || 0);
       scheduler = !last ? 'never' : deps.now() - last < 300 ? 'ok' : 'late';
       payments = settings.shop_mode === 'open' && settings.payments_enabled === '1' ? 'open' : 'closed';
@@ -197,7 +229,7 @@ export async function handleOps(request, env, options = {}) {
       database = 'unavailable';
     }
     return json({ ok: database === 'ok', database, scheduler, environment: env.ENVIRONMENT ?? 'local', payments,
-      stripe: deps.stripe ? (deps.stripe.live ? 'live' : 'test') : 'absent' });
+      stripe: deps.stripe ? (deps.stripe.live ? 'live' : 'test') : 'absent', shipping });
   }
   return json({ error: 'not_found' }, 404);
 }
@@ -229,6 +261,14 @@ export async function runScheduled(env, options = {}) {
   if (minute === 0) await step('relay_overdue', () => relayOverdue(ctx, deps));
   if (minute === 10) await step('retention', () => applyRetention(ctx, deps));
   // E-mails clients dont la mise en file a échoué (V13-B1) : 3 au plus par minute (budget de requêtes).
+  // Expéditions Boxtal (Sandbox), seulement si ses clés sont saisies : bordereau resté « en cours »
+  // (Worker arrêté pendant l'appel) mis « à vérifier » ; relève de secours du suivi toutes les 10 min ;
+  // cache des points relais allégé une fois par heure.
+  if (boxtalKeys(env)) {
+    await step('labels', () => sweepLabels(ctx, deps));
+    if (minute % 10 === 3) await step('tracking', () => pollShipments(ctx, deps));
+    if (minute === 20) await step('relay_cache', () => pruneRelayCache(ctx, deps));
+  }
   await step('mail', () => processMailIntents(ctx, deps, { limit: 3 }));
   await step('outbox', () => deliverOutbox(ctx, deps.senders, deps));
   budget.finish();

@@ -93,6 +93,7 @@ S’il s’arrête, il dit pourquoi et quoi faire ; relance ensuite la même com
 Chaque secret se saisit avec l’assistant : la valeur ne s’affiche pas et part directement chez Cloudflare.
 
 - **Discord** : serveur ou salon privé → Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l’URL, puis `node scripts/test-env.mjs secret DISCORD_WEBHOOK_URL`.
+- **Boxtal (Sandbox uniquement)** : `node scripts/test-env.mjs secret BOXTAL_SANDBOX_ACCESS_KEY`, puis `... secret BOXTAL_SANDBOX_SECRET_KEY`, puis `node scripts/test-env.mjs boxtal-webhook` (secret du webhook créé sur ce PC, jamais affiché). Procédure complète : `docs/BOXTAL.md`, section 9.
 - **E-mails (Resend, offre gratuite)** : sans domaine vérifié, Resend n’envoie qu’à l’adresse de ton compte Resend, ce qui suffit pour les essais. Vérifier le domaine demanderait une modification du DNS : pas avant ton accord. `node scripts/test-env.mjs secret RESEND_API_KEY`, puis `node scripts/test-env.mjs reglage EMAIL_FROM "SAYLESS <onboarding@resend.dev>"`.
 - **Stripe en mode test** : clé de test et webhook de test seulement (`secret STRIPE_SECRET_KEY`, `secret STRIPE_WEBHOOK_SECRET`). Procédure détaillée au moment de l’essai de paiement.
 

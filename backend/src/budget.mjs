@@ -24,6 +24,11 @@ export const COST = Object.freeze({
   dailyReport: { queries: 10 },
   relayReminder: { queries: 2 },
   retention: { queries: 4 },
+  // Expéditions Boxtal (Sandbox) : alerte d'un bordereau à vérifier (lecture de la commande et
+  // notification) ; relève d'un colis (bordereau et suivi lus chez Boxtal, étapes, e-mail, alertes).
+  labelAlert: { queries: 3 },
+  boxtalPoll: { queries: 16, external: 2 },
+  relayCache: { queries: 1 },
 });
 
 // Hors invocation comptée (boutique, STUDIO, tests ciblés) : aucune limite appliquée ici.

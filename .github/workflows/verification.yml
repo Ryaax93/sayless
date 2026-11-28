@@ -75,6 +75,9 @@ jobs:
       - name: Troisième contre-audit push de Work (intégrité, P3-R1a et P3-R1b)
         if: ${{ !cancelled() }}
         run: npm run test:review:push3
+      - name: Contre-audit Apple Push de Work (c8e9a33, trois contrôles)
+        if: ${{ !cancelled() }}
+        run: npm run test:review:apple
       - name: Transport D1 strict (130 réponses de webhook, aucune erreur locale)
         if: ${{ !cancelled() }}
         run: npm run test:review:d1

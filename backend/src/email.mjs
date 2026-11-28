@@ -78,8 +78,8 @@ export function orderConfirmationEmail({ order, items, origin }) {
   };
 }
 
-export function shippedEmail({ order, carrier, tracking, origin }) {
-  const follow = tracking ? `\nTransporteur : ${carrier || 'non précisé'}\nNuméro de suivi : ${tracking}` : '';
+export function shippedEmail({ order, carrier, tracking, url = null, origin }) {
+  const follow = tracking ? `\nTransporteur : ${carrier || 'non précisé'}\nNuméro de suivi : ${tracking}${url ? `\nSuivre le colis : ${url}` : ''}` : '';
   return {
     subject: `Ta commande ${order.reference} est en route`,
     text: `Ton colis est parti.${follow}\n\nSuivi de ta commande : ${trackingLink(origin)}${SIGNATURE}`,

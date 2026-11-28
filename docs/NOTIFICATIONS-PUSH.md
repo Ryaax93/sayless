@@ -276,7 +276,7 @@ Aucun secret n'en fait partie : ni jeton, ni adresse d'abonnement, ni clé.
 
 **Conclusion la plus probable** : Apple décode le Topic en base64url et refuse ce qui ne se décode pas, ce que sa documentation ne dit pas explicitement. Sur les trente types de notification envoyés aux appareils :
 
-- **8 dans le même cas que l'essai**, refusés à coup sûr : `technical`, `backup_failed`, `backup_not_configured`, `low_stock`, `drop_sold_out`, `size_sold_out`, `mail_intent_stuck`, `legacy_link_without_stock` ;
+- **8 dans le même cas que l'essai**, incompatibles avec l'hypothèse d'un décodage base64url (prédiction, pas des refus mesurés ; seul `push_test` a été refusé lors de la recette) : `technical`, `backup_failed`, `backup_not_configured`, `low_stock`, `drop_sold_out`, `size_sold_out`, `mail_intent_stuck`, `legacy_link_without_stock` ;
 - **14 acceptés seulement si Apple tolère des bits de remplissage non nuls**, dont `order_paid` et `channel_failure` ;
 - **8 décodables**, dont `daily_report`.
 
@@ -416,7 +416,7 @@ Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des 
   if ($LASTEXITCODE -ne 0) { throw 'Installation incomplète' }
   npm.cmd run test:review:d1
   if ($LASTEXITCODE -ne 0) { throw "Transport D1 en échec : envoie-moi le dossier $copie\.journaux-tests" }
-  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
+  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test:review:apple', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
     npm.cmd run $suite
     if ($LASTEXITCODE -ne 0) { throw "Suite en échec : $suite" }
   }

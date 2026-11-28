@@ -12,12 +12,13 @@ export const ERROR_STATUS = Object.freeze({
   idempotency_conflict: 409, checkout_in_progress: 409, attempt_closed: 409, terms_outdated: 409,
   stale_revision: 409, quantity_below_reservations: 409, terms_version_exists: 409, not_ready: 409,
   order_not_reviewable: 409, refund_not_allowed: 409, order_not_shippable: 409, last_device: 409, insufficient_stock: 409, push_key_mismatch: 409,
+  shipping_not_ready: 409, label_not_uncertain: 409, label_not_cancellable: 409, label_not_ready: 409, label_test_active: 409,
   payload_too_large: 413, unsupported_media_type: 415,
   invalid_items: 422, quantity_not_supported: 422, relay_required: 422, invalid_relay: 422,
-  destination_not_supported: 422, postcode_required: 422,
+  destination_not_supported: 422, postcode_required: 422, boxtal_ref_unknown: 422,
   rate_limited: 429, hold_limit: 429,
   stock_unavailable: 503, service_unavailable: 503, paused: 503, unavailable: 503,
-  relay_unavailable: 503, challenge_unavailable: 503, not_configured: 503,
+  relay_unavailable: 503, challenge_unavailable: 503, not_configured: 503, boxtal_auth: 503,
 });
 
 export class ApiError extends Error {

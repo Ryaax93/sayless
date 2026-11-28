@@ -27,6 +27,7 @@ const I = {
   today: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none"/>'),
   chart: svg('<path d="M4 19.5h16"/><path d="M6 15.5l4-4.5 3.2 3 5-6"/><path d="M15 8h3.2v3.2"/>'),
   dots: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
+  box: svg('<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>'),
 };
 const MESSAGES = {
   invalid_setup_code: 'Code d’installation incorrect.',
@@ -57,6 +58,15 @@ const MESSAGES = {
   push_unavailable: 'Installe d’abord STUDIO sur l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »).',
   push_key_mismatch: 'Abonnement créé avec une ancienne clé : touche « Activer » de nouveau.',
   push_subscription_expired: 'L’iPhone a fourni un abonnement déjà refusé par Apple. Ferme STUDIO, rouvre-le depuis l’icône, puis touche « Activer ».',
+  shipping_not_ready: 'Expéditions incomplètes : renseigne l’expéditeur, le colis et les offres dans Plus › Expéditions.',
+  label_not_uncertain: 'Ce bordereau n’est plus à vérifier : la page a été actualisée.',
+  label_not_cancellable: 'Annulation impossible : bordereau absent ou colis déjà déposé.',
+  label_not_ready: 'Bordereau pas encore disponible chez Boxtal. Réessaie dans un instant.',
+  label_test_active: 'Un bordereau d’essai est déjà en cours : annule-le ou attends sa livraison fictive.',
+  relay_unavailable: 'Aucun point relais disponible pour cette offre près de l’expéditeur.',
+  boxtal_ref_unknown: 'Référence inconnue du Sandbox Boxtal (ou commande annulée). Vérifie-la dans Boxtal.',
+  boxtal_auth: 'Clés Boxtal Sandbox refusées. Ressaisis-les avec la procédure PowerShell.',
+  service_unavailable: 'Service momentanément injoignable. Réessaie dans un instant.',
 };
 const message = (code) => MESSAGES[code] ?? 'Action impossible pour le moment. Réessaie dans un instant.';
 
@@ -147,14 +157,15 @@ const ROUTES = [
   ['today', '#/'], ['orders', '#/commandes'], ['order', '#/commandes/'], ['stock', '#/stock'], ['inventory', '#/inventaire'],
   ['movements', '#/mouvements'], ['finances', '#/finances'], ['notifications', '#/notifications'], ['more', '#/plus'], ['drops', '#/drops'],
   ['performance', '#/performances'], ['health', '#/sante'], ['audit', '#/historique'], ['settings', '#/reglages'], ['requests', '#/demandes'],
+  ['shipping', '#/expeditions'],
 ];
 const TITLES = { today: 'Aujourd’hui', orders: 'Commandes', order: 'Commande', stock: 'Stock', inventory: 'Inventaire guidé', movements: 'Mouvements de stock',
   finances: 'Finances', notifications: 'Notifications', more: 'Plus', drops: 'Drops et codes promo', performance: 'Performances', health: 'Santé du site',
-  audit: 'Historique', settings: 'Réglages et sécurité', requests: 'Demandes des clients', login: 'Connexion', recover: 'Code de secours', codes: 'Codes de secours' };
+  audit: 'Historique', settings: 'Réglages et sécurité', requests: 'Demandes des clients', shipping: 'Expéditions', login: 'Connexion', recover: 'Code de secours', codes: 'Codes de secours' };
 const TABS = [['today', 'Aujourd’hui', I.today], ['orders', 'Commandes', I.ticket], ['stock', 'Stock', I.hanger], ['finances', 'Finances', I.chart], ['more', 'Plus', I.dots]];
-const TAB_OF = { order: 'orders', inventory: 'stock', movements: 'stock', notifications: 'today', drops: 'more', performance: 'more', health: 'more', audit: 'more', settings: 'more', requests: 'more' };
+const TAB_OF = { order: 'orders', inventory: 'stock', movements: 'stock', notifications: 'today', drops: 'more', performance: 'more', health: 'more', audit: 'more', settings: 'more', requests: 'more', shipping: 'more' };
 const SIDE = [['today', 'Aujourd’hui'], ['orders', 'Commandes'], ['stock', 'Stock'], ['finances', 'Finances'], ['notifications', 'Notifications'],
-  ['drops', 'Drops et codes promo'], ['performance', 'Performances'], ['requests', 'Demandes des clients'], ['health', 'Santé du site'], ['settings', 'Réglages']];
+  ['drops', 'Drops et codes promo'], ['performance', 'Performances'], ['requests', 'Demandes des clients'], ['shipping', 'Expéditions'], ['health', 'Santé du site'], ['settings', 'Réglages']];
 const hrefOf = (screen, id) => (screen === 'order' ? `#/commandes/${encodeURIComponent(id)}` : ROUTES.find(([s]) => s === screen)?.[1] ?? '#/');
 function routeFromHash() {
   const h = location.hash || '#/';
@@ -194,6 +205,61 @@ function strip(drop, small = false) {
 const track = (ratio, cls = '') => `<svg class="track ${cls}" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="tbg" width="100" height="10" rx="5"/>${
   ratio > 0 ? `<rect class="tfill" width="${Math.min(Math.max(ratio * 100, 1.5), 100).toFixed(2)}" height="10" rx="5"/>` : ''}</svg>`;
 const sizeTag = (size, cls = '') => (size ? `<span class="size ${cls}" aria-label="Taille ${esc(size)}">${esc(size)}</span>` : `<span class="size unknown ${cls}" aria-label="Taille non renseignée">?</span>`);
+
+// ---------- bordereaux Boxtal (Sandbox) ----------
+const LABEL_STATES = { requesting: ['Demande en cours', 'En cours', 'wait'], uncertain: ['Réponse de Boxtal perdue', 'À vérifier', 'warn'],
+  created: ['Bordereau créé', 'Créé', ''], rejected: ['Refusé par Boxtal', 'Refusé', 'warn'], failed: ['Non créé', 'Échec', 'warn'],
+  cancel_requested: ['Annulation en cours', 'En cours', 'wait'], cancelled: ['Annulé', 'Annulé', ''] };
+function labelSection(o) {
+  const sh = o.shipping;
+  const lb = sh?.label;
+  if (!sh || (!sh.boxtal.ready && !lb)) return '';
+  const [title, short, tone] = lb ? LABEL_STATES[lb.state] ?? [lb.state, lb.state, ''] : [];
+  const doc = state.labelDoc?.id === o.id ? state.labelDoc : null;
+  const facts = lb ? [lb.carrier, lb.boxtal_id ? `réf. Boxtal ${lb.boxtal_id}` : `réf. ${lb.external_id}`,
+    lb.price_ht_cents !== null ? `${euro(lb.price_ht_cents)} HT (${euro(lb.price_ttc_cents)} TTC)` : null].filter(Boolean).join(' · ') : '';
+  return `<section aria-labelledby="bordereau"><h2 class="sec" id="bordereau">Bordereau Boxtal${sh.boxtal.mode === 'sandbox' ? ' · Sandbox' : ''}</h2><div class="sheet pad stack-left">
+    ${lb ? `<div class="row flat"><span class="grow"><span class="p strong block">${esc(title)}${lb.state === 'created' && lb.documents ? ' · prêt à imprimer' : ''}</span>
+      <span class="s block">${esc(facts)}</span></span>${pill(short, tone)}</div>
+      ${lb.tracking ? `<p class="s">${esc(lb.tracking.text)}${lb.tracking.number ? ` · <span class="id">${esc(lb.tracking.number)}</span>` : ''}${lb.tracking.at ? ` · ${esc(longDate(lb.tracking.at))}` : ''}</p>
+        ${lb.tracking.url ? `<a class="link" href="${esc(lb.tracking.url)}" target="_blank" rel="noopener noreferrer">Suivi chez le transporteur</a>` : ''}` : ''}
+      ${lb.error && !lb.actions.decide ? `<p class="note">${esc(lb.error.text)}</p>` : ''}`
+    : `<p class="s">Aucun bordereau. Offre prévue : ${esc(sh.offer ? `${sh.offer.carrier} (${sh.offer.code})` : '—')}.</p>`}
+    ${lb?.actions.decide ? `<p class="s">Boxtal n’a pas confirmé la demande. Rien ne sera racheté automatiquement. Cherche « ${esc(lb.external_id)} » dans les envois du compte Sandbox :</p>
+      <label class="field"><span class="sr-only">Référence Boxtal trouvée</span><input id="boxtal-ref" data-fk="boxtal-ref" placeholder="Référence Boxtal (si l’envoi existe)" maxlength="60" autocomplete="off"></label>
+      <div class="pair">${btn('label-exists', 'Il existe chez Boxtal', { cls: 'btn ghost' })}${btn('label-absent', 'Aucun envoi chez Boxtal', { cls: 'btn ghost' })}</div>` : ''}
+    ${doc ? (doc.url ? `<a class="link" href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF du bordereau</a><p class="note">Lien temporaire de Boxtal, jamais enregistré ; il contient l’adresse du client.</p>`
+      : '<p class="note">Bordereau pas encore généré par Boxtal : réessaie dans un instant.</p>') : ''}
+    ${lb?.actions.document && !doc?.url ? btn('label-document', 'Afficher le bordereau', { cls: 'btn ghost' }) : ''}
+    ${lb?.actions.refresh ? btn('label-refresh', 'Actualiser le suivi', { cls: 'btn ghost' }) : ''}
+    ${lb?.actions.cancel ? btn('label-cancel', 'Annuler le bordereau', { cls: 'btn ghost' }) : ''}
+    ${sh.can_create ? `${btn('label-create', lb ? 'Demander un nouveau bordereau Sandbox' : 'Générer le bordereau Sandbox')}
+      <p class="note">Face ID. Bordereau fictif du Sandbox : aucun achat réel. Un seul bordereau actif par commande.</p>` : ''}
+  </div></section>`;
+}
+// Bordereau d'essai (écran Expéditions) : mêmes informations et actions qu'un bordereau de commande.
+function testLabelCard(lb) {
+  const [title, short, tone] = LABEL_STATES[lb.state] ?? [lb.state, lb.state, ''];
+  const doc = state.labelDoc?.id === lb.id ? state.labelDoc : null;
+  const data = `data-value="${esc(lb.id)}"`;
+  const facts = [lb.method === 'relay' ? 'Point relais' : 'Domicile', lb.carrier, lb.boxtal_id ? `réf. Boxtal ${lb.boxtal_id}` : `réf. ${lb.external_id}`,
+    lb.price_ht_cents !== null ? `${euro(lb.price_ht_cents)} HT (${euro(lb.price_ttc_cents)} TTC)` : null].filter(Boolean).join(' · ');
+  return `<div class="stack-left"><div class="row flat"><span class="grow"><span class="p strong block">${esc(title)}${lb.state === 'created' && lb.documents ? ' · prêt à imprimer' : ''}</span>
+    <span class="s block">${esc(facts)}</span><span class="s block">Demandé ${esc(longDate(lb.requested_at))}</span></span>${pill(short, tone)}</div>
+    ${lb.tracking ? `<p class="s">${esc(lb.tracking.text)}${lb.tracking.number ? ` · <span class="id">${esc(lb.tracking.number)}</span>` : ''}</p>
+      ${lb.tracking.url ? `<a class="link" href="${esc(lb.tracking.url)}" target="_blank" rel="noopener noreferrer">Suivi chez le transporteur</a>` : ''}` : ''}
+    ${lb.error && !lb.actions.decide ? `<p class="note">${esc(lb.error.text)}</p>` : ''}
+    ${lb.actions.decide ? `<p class="s">Boxtal n’a pas confirmé la demande. Cherche « ${esc(lb.external_id)} » dans le Sandbox :</p>
+      <label class="field"><span class="sr-only">Référence Boxtal trouvée</span><input id="bx-ref-${esc(lb.id)}" data-fk="bx-ref-${esc(lb.id)}" placeholder="Référence Boxtal (si l’envoi existe)" maxlength="60" autocomplete="off"></label>
+      <div class="pair">${btn('bx-test-exists', 'Il existe chez Boxtal', { cls: 'btn ghost', fk: `bx-te:${lb.id}`, extra: data })}${btn('bx-test-absent', 'Aucun envoi chez Boxtal', { cls: 'btn ghost', fk: `bx-ta:${lb.id}`, extra: data })}</div>` : ''}
+    ${doc ? (doc.url ? `<a class="link" href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF du bordereau</a>` : '<p class="note">Bordereau pas encore généré par Boxtal : réessaie dans un instant.</p>') : ''}
+    <div class="pair">${lb.actions.document && !doc?.url ? btn('bx-test-document', 'Afficher le bordereau', { cls: 'btn ghost', fk: `bx-td:${lb.id}`, extra: data }) : ''}
+    ${lb.actions.refresh ? btn('bx-test-refresh', 'Actualiser', { cls: 'btn ghost', fk: `bx-tr:${lb.id}`, extra: data }) : ''}
+    ${lb.actions.cancel ? btn('bx-test-cancel', 'Annuler', { cls: 'btn ghost', fk: `bx-tc:${lb.id}`, extra: data }) : ''}</div></div>`;
+}
+const LABEL_RESULTS = { created: 'Bordereau Sandbox créé.', already_created: 'Un bordereau existe déjà pour cette commande.', in_progress: 'Une demande est déjà en cours pour cette commande.',
+  uncertain: 'Boxtal n’a pas répondu : bordereau à vérifier, rien ne sera racheté automatiquement.', rejected: 'Boxtal a refusé la demande : rien n’a été acheté.',
+  failed: 'Bordereau non créé : rien n’a été acheté.', cancelled: 'Bordereau annulé.', refused: 'Annulation refusée par Boxtal.' };
 
 // En-tête de la maquette : titre dans la barre pour les onglets, lien de retour sinon.
 function header(title, { back = null, right = '' } = {}) {
@@ -320,11 +386,12 @@ const screens = {
         <span class="grow"><span class="p block ${done ? 'strong' : ''}">${esc(t)}</span><span class="s block">${done ? (at ? esc(longDate(at)) : 'Fait') : 'À venir'}</span></span></li>`).join('')}</ol>
         ${shippedDetail?.tracking ? `<p class="s">Suivi ${esc(shippedDetail.carrier ?? '')} : <span class="id">${esc(shippedDetail.tracking)}</span></p>` : ''}
         ${relay && o.relay ? `<p class="s">Point relais : ${esc([o.relay.name, o.relay.address?.line1, [o.relay.address?.postcode, o.relay.address?.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</p>` : ''}</div></section>
+      ${labelSection(o)}
       ${o.actions.fulfil && next ? `<section class="stack-left" aria-label="Préparation et expédition">${next === 'shipped' ? `<div class="pair">
           <label class="field"><span class="sr-only">Transporteur</span><input id="carrier" data-fk="carrier" placeholder="Transporteur (facultatif)" maxlength="40"></label>
           <label class="field"><span class="sr-only">Numéro de suivi</span><input id="tracking" data-fk="tracking" placeholder="Numéro de suivi (facultatif)" maxlength="40"></label></div>` : ''}
         ${btn('fulfil', esc(nextText[next]), { extra: `data-value="${next}"`, fk: `fulfil:${next}` })}
-        <p class="note">Étiquette automatique : avec le compte transporteur, pas encore choisi.${next === 'shipped' && o.source === 'storefront' ? ' Le client reçoit un e-mail si les e-mails sont configurés.' : ''}</p></section>` : ''}
+        <p class="note">${o.shipping?.label?.state === 'created' ? 'Le suivi Boxtal marque seul l’expédition et la remise.' : o.shipping?.boxtal.ready ? 'Bordereau Boxtal Sandbox ci-dessus, ou saisie manuelle ici.' : 'Bordereau automatique : Boxtal Sandbox à activer dans Plus › Expéditions.'}${next === 'shipped' && o.source === 'storefront' ? ' Le client reçoit un e-mail si les e-mails sont configurés.' : ''}</p></section>` : ''}
       <section class="sheet pad client" aria-labelledby="client"><div class="row flat">${I.user}<div class="grow"><h2 class="p strong" id="client">${c ? 'Coordonnées' : 'Coordonnées masquées'}</h2>
         <p class="s">${o.contact.stored ? (c ? 'Consultation notée dans l’historique.' : 'Visibles après Face ID ; chaque consultation est notée dans l’historique.') : 'Non enregistrées : à lire dans Stripe.'}</p></div>
         ${o.contact.stored && !c ? btn('contact', 'Afficher', { cls: 'pill tall', fk: 'contact' }) : ''}</div>
@@ -494,7 +561,8 @@ const screens = {
 
   more: () => `${header('Plus')}<div class="body fade"><nav class="sheet" aria-label="Autres espaces">
       ${[['drops', I.tag, 'Drops et codes promo', 'Produits, brouillons, quantités déclarées'], ['performance', I.bars, 'Performances', 'Paiements abandonnés, ventes par taille'],
-    ['requests', I.mail, 'Demandes des clients', 'Messages, retours, rétractations'], ['health', I.pulse, 'Santé du site et historique', 'Boutique, paiement, sauvegardes, journal'],
+    ['requests', I.mail, 'Demandes des clients', 'Messages, retours, rétractations'], ['shipping', I.box, 'Expéditions', 'Boxtal Sandbox : bordereaux, suivi, tarifs'],
+    ['health', I.pulse, 'Santé du site et historique', 'Boutique, paiement, sauvegardes, journal'],
     ['notifications', I.bell, 'Notifications', 'Discord, iPhone, e-mails'], ['finances', I.download, 'Exports comptables', 'Livre des recettes, commandes'],
     ['settings', I.gear, 'Réglages et sécurité', 'Face ID, appareils, codes de secours']].map(([s, icon, t, sub]) => nav(s, `<span class="rose">${icon}</span><span class="grow"><span class="p strong block">${t}</span><span class="s block">${sub}</span></span>${I.chev}`)).join('')}
     </nav>${btn('logout', 'Se déconnecter', { cls: 'btn ghost' })}<p class="note centered-text">SAYLESS STUDIO</p></div>`,
@@ -578,6 +646,9 @@ const screens = {
       settings_changed: 'Réglages modifiés', backup_downloaded: 'Sauvegarde téléchargée', email_reconciled: 'E-mail rapproché', terms_published: 'CGV publiées', legacy_link_sale: 'Vente lien 1.0', legacy_sync: 'Synchronisation lien 1.0', drop_declared: 'Quantités déclarées',
       product_drafted: 'Produit en brouillon', product_status: 'Statut de produit', price_changed: 'Prix modifié', finance_settings: 'Déclarations financières', push_subscribed: 'Notifications activées', push_test: 'Essai de notification iPhone', outbox_closed: 'Envois échoués clôturés', push_subscribe_refused: 'Abonnement expiré refusé', push_reponse_tardive: 'Réponse tardive du service de notification (ignorée)',
       discord_destination_retiree: 'Ancien webhook Discord retiré', discord_destination_reprise: 'Webhook Discord de nouveau utilisé',
+      label_requested: 'Bordereau Sandbox demandé', label_created: 'Bordereau Sandbox créé', label_uncertain: 'Bordereau à vérifier (réponse perdue)', label_refused: 'Bordereau refusé par Boxtal',
+      label_failed: 'Bordereau non créé', label_decided: 'Bordereau rapproché', label_cancel: 'Annulation de bordereau', label_cancelled: 'Bordereau annulé', label_document: 'Bordereau consulté',
+      label_recovered: 'Bordereau retrouvé par webhook', label_duplicate: 'Deux bordereaux détectés', shipping_settings: 'Réglages d’expédition', boxtal_subscriptions: 'Suivi automatique Boxtal',
       request_received: 'Demande reçue', request_status: 'Demande traitée', notification_resolved: 'Alerte traitée', purge_customer_contacts: 'Coordonnées purgées', import_sale: 'Vente importée' };
     return `${header('Historique', { back: ['health', 'Santé du site'] })}<div class="body fade">${errorBox()}<div class="sheet">
       ${!d ? loadingBox() : d.entries.length ? d.entries.map((e) => `<div class="row"><span class="grow"><span class="p block">${esc(names[e.action] ?? e.action)}</span>
@@ -627,6 +698,75 @@ const screens = {
       <section aria-labelledby="donnees"><h2 class="sec" id="donnees">Données des clients</h2><div class="sheet"><div class="row"><span class="grow"><span class="p strong block">Conservation</span>
         <span class="s block">${s.retention.enabled ? `Coordonnées archivées ${esc(s.retention.archive_days)} jours après la livraison, supprimées à ${esc(s.retention.delete_days)} jours.` : 'Purge automatique coupée : durées proposées en attente de ta validation.'}</span></span></div></div></section>
       ${btn('revoke-all', 'Déconnecter tous les appareils', { cls: 'btn danger' })}</div>`;
+  },
+
+  shipping: () => {
+    const d = state.data.shipping;
+    if (!d) return `${header('Expéditions', { back: ['more', 'Plus'] })}<div class="body">${errorBox()}${loadingBox()}</div>`;
+    const st = d.status;
+    const s = d.settings;
+    const p = s.parcel ?? {};
+    const sender = s.sender ?? {};
+    const on = s.mode === 'sandbox';
+    const reason = { keys_missing: 'Clés Sandbox à saisir avec la procédure PowerShell.', off: st.keys ? 'Clés Sandbox saisies. Active le Sandbox ci-dessous.' : 'Clés Sandbox à saisir avec la procédure PowerShell.',
+      production_refused: 'Refusé : cette version ne fonctionne qu’en Sandbox.' }[st.reason] ?? '';
+    // Champ prérempli : intitulé court visible devant la valeur (sinon une valeur seule ne dit pas ce qu'elle est).
+    const field = (id, placeholder, val, extra = '', prefix = '') => `<label class="field">${prefix ? `<span class="s" aria-hidden="true">${esc(prefix)}</span>` : ''}<span class="sr-only">${esc(placeholder)}</span><input id="${id}" data-fk="${id}" placeholder="${esc(placeholder)}" value="${esc(val ?? '')}" ${extra}></label>`;
+    const sim = state.bxSim;
+    const simRow = (title, o) => (o ? `<div class="row top-align"><span class="grow"><span class="p strong block">${esc(title)} · ${esc(o.carrier)} ${esc(o.service)}</span>
+      <span class="s block">Coût ${esc(euro(o.ttc_cents))} TTC (${esc(euro(o.ht_cents))} HT) · payé par le client ${esc(euro(o.customer_cents))}</span></span>
+      <span class="num ${o.margin_cents !== null && o.margin_cents < 0 ? 'alerte' : 'rose'}">${o.margin_cents === null ? '—' : `${o.margin_cents < 0 ? '−' : '+'} ${esc(euro(Math.abs(o.margin_cents)))}`}</span></div>`
+      : `<div class="row"><span class="s">${esc(title)} : offre réglée absente du devis Sandbox pour ce trajet.</span></div>`);
+    return `${header('Expéditions', { back: ['more', 'Plus'], right: `<span class="s">${on && st.ready ? 'Sandbox' : 'Coupé'}</span>` })}<div class="body fade">${errorBox()}${noticeBox()}
+      <p class="note">Boxtal Sandbox : bordereaux fictifs, aucun achat réel, aucune clé de production.</p>
+      <section aria-labelledby="bx-etat"><h2 class="sec" id="bx-etat">Boxtal</h2>
+        <div class="seg" role="group" aria-label="Boxtal">
+          <button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-action="bx-mode" data-value="sandbox" data-fk="bx-on" ${state.busy || !st.keys ? 'disabled' : ''}>Sandbox</button>
+          <button type="button" class="${on ? '' : 'on'}" aria-pressed="${!on}" data-action="bx-mode" data-value="off" data-fk="bx-off" ${state.busy ? 'disabled' : ''}>Coupé</button></div>
+        ${reason ? `<p class="note">${esc(reason)}</p>` : ''}
+        <div class="sheet">
+          <div class="row"><span class="grow"><span class="p strong block">Clés Sandbox</span><span class="s block">${st.keys ? 'Saisies sur le serveur (jamais affichées)' : 'À saisir avec la procédure PowerShell'}</span></span>${pill(st.keys ? 'OK' : 'À faire', st.keys ? '' : 'wait')}</div>
+          <div class="row"><span class="grow"><span class="p strong block">Suivi automatique</span><span class="s block">${d.subscriptions.events.length ? `Webhooks actifs : ${esc(d.subscriptions.events.join(', '))}` : st.webhook_secret ? 'Webhooks à activer (la relève toutes les 10 min prend le relais)' : 'Secret du webhook à saisir (procédure PowerShell)'}</span>
+            <span class="s block">${d.last_webhook_at ? `Dernier webhook reçu : ${esc(longDate(d.last_webhook_at))}` : 'Aucun webhook reçu'}</span></span>
+            ${st.ready && st.webhook_secret && d.subscriptions.events.length < 2 ? btn('bx-subscribe', 'Activer', { cls: 'pill tall' }) : ''}</div>
+          <div class="row"><span class="grow"><span class="p strong block">Points relais de la boutique</span><span class="s block">${d.relays.last_error ? `Dernière recherche en échec (${esc(d.relays.last_error)})` : d.relays.last_ok_at ? `Dernière recherche réussie : ${esc(longDate(d.relays.last_ok_at))}` : 'Aucune recherche encore faite par la boutique'}</span></span></div>
+          <div class="row"><span class="grow"><span class="p strong block">Connexion au Sandbox</span><span class="s block">${state.bxCheck ? (state.bxCheck.ok ? 'Réponse de Boxtal reçue : clés acceptées.' : `Échec : ${esc(state.bxCheck.code)}`) : 'Lecture seule, aucune création chez Boxtal'}</span></span>
+            ${st.keys ? btn('bx-check', 'Vérifier', { cls: 'pill tall' }) : ''}</div></div></section>
+      ${d.attention.length ? `<section aria-labelledby="bx-verifier"><h2 class="sec" id="bx-verifier">Bordereaux à vérifier</h2><div class="sheet">
+        ${d.attention.map((a) => (a.order_id ? nav('order', `<span class="grow"><span class="p strong block">Commande ${esc(a.order)}</span><span class="s block">${esc(LABEL_STATES[a.state]?.[0] ?? a.state)} · ${esc(a.external_id)}</span></span>${pill(LABEL_STATES[a.state]?.[1] ?? a.state, 'warn')}${I.chev}`, { id: a.order_id })
+    : `<div class="row"><span class="grow"><span class="p strong block">Bordereau d’essai</span><span class="s block">${esc(LABEL_STATES[a.state]?.[0] ?? a.state)} · ${esc(a.external_id)} (voir plus bas)</span></span>${pill(LABEL_STATES[a.state]?.[1] ?? a.state, 'warn')}</div>`)).join('')}</div></section>` : ''}
+      <section aria-labelledby="bx-essai"><h2 class="sec" id="bx-essai">Bordereau d’essai</h2><div class="sheet pad stack-left">
+        <p class="s">Sans commande : de l’expéditeur vers lui-même, à domicile ou au premier point relais proche. Fictif, aucun achat réel ; un seul essai actif à la fois.</p>
+        ${st.ready ? `<div class="pair">${btn('bx-test', 'Essai domicile', { cls: 'btn ghost', fk: 'bx-test-home', extra: 'data-value="home"' })}${btn('bx-test', 'Essai point relais', { cls: 'btn ghost', fk: 'bx-test-relay', extra: 'data-value="relay"' })}</div>`
+    : '<p class="note">Disponible une fois le Sandbox actif et l’expéditeur enregistré.</p>'}
+        ${d.tests.map(testLabelCard).join('')}</div></section>
+      <section aria-labelledby="bx-offres"><h2 class="sec" id="bx-offres">Offres et colis</h2><div class="sheet pad stack-left">
+        <p class="s">Codes d’offre Boxtal. Envisagés : Chrono 2Shop Direct (relais) et Mondial Relay domicile, sous réserve de disponibilité et de validation tarifaire.</p>
+        ${field('bx-relay', 'Offre point relais', s.offer_relay, 'maxlength="45" autocomplete="off" spellcheck="false"', 'Relais')}
+        ${field('bx-home', 'Offre domicile', s.offer_home, 'maxlength="45" autocomplete="off" spellcheck="false"', 'Domicile')}
+        <div class="pair">${field('bx-weight', 'Poids (kg)', p.weight_kg, 'inputmode="decimal" maxlength="6"', 'Poids kg')}${field('bx-length', 'Longueur (cm)', p.length_cm, 'inputmode="numeric" maxlength="3"', 'Long. cm')}</div>
+        <div class="pair">${field('bx-width', 'Largeur (cm)', p.width_cm, 'inputmode="numeric" maxlength="3"', 'Larg. cm')}${field('bx-height', 'Hauteur (cm)', p.height_cm, 'inputmode="numeric" maxlength="3"', 'Haut. cm')}</div>
+        <label class="field"><span class="sr-only">Format du bordereau</span><select id="bx-format" data-fk="bx-format">${[['PDF_A4', 'Bordereau A4'], ['PDF_10x15', 'Bordereau 10 × 15 cm']].map(([v, t]) => `<option value="${v}" ${s.label_format === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${btn('bx-save-offers', 'Enregistrer avec Face ID', { cls: 'btn ghost' })}
+        <p class="note">Colis par défaut à confirmer après la pesée d’un hoodie emballé.</p></div></section>
+      <section aria-labelledby="bx-expediteur"><h2 class="sec" id="bx-expediteur">Expéditeur</h2><div class="sheet pad stack-left">
+        <p class="s">Imprimé sur le bordereau et chiffré sur le serveur. Pour le Sandbox, une adresse fictive suffit.</p>
+        <div class="pair">${field('bx-first', 'Prénom', sender.first_name, 'maxlength="40" autocomplete="given-name"')}${field('bx-last', 'Nom', sender.last_name, 'maxlength="40" autocomplete="family-name"')}</div>
+        ${field('bx-company', 'Marque (facultatif)', sender.company ?? 'SAYLESS', 'maxlength="60"')}
+        <div class="pair">${field('bx-email', 'E-mail', sender.email, 'type="email" maxlength="120" autocomplete="email"')}${field('bx-phone', 'Téléphone', sender.phone, 'type="tel" maxlength="20" autocomplete="tel"')}</div>
+        ${field('bx-street', 'Adresse (numéro et rue)', sender.street, 'maxlength="120" autocomplete="address-line1"')}
+        ${field('bx-line2', 'Complément (facultatif)', sender.line2, 'maxlength="120" autocomplete="address-line2"')}
+        <div class="pair">${field('bx-postcode', 'Code postal', sender.postcode, 'inputmode="numeric" maxlength="5" autocomplete="postal-code"')}${field('bx-city', 'Ville', sender.city, 'maxlength="60" autocomplete="address-level2"')}</div>
+        ${btn('bx-save-sender', 'Enregistrer avec Face ID', { cls: 'btn ghost' })}</div></section>
+      <section aria-labelledby="bx-tarifs"><h2 class="sec" id="bx-tarifs">Simulation des tarifs</h2><div class="sheet pad stack-left">
+        <p class="s">Devis du Sandbox pour le colis réglé, depuis l’expéditeur. Marge = prix payé par le client − coût TTC.</p>
+        <div class="pair">${field('bx-to-postcode', 'Code postal de destination', state.form.simPostcode ?? '75011', 'inputmode="numeric" maxlength="5"')}${field('bx-to-city', 'Ville', state.form.simCity ?? 'Paris', 'maxlength="60"')}</div>
+        ${st.ready ? btn('bx-simulate', 'Simuler', { cls: 'btn ghost' }) : '<p class="note">Simulation disponible une fois le Sandbox actif.</p>'}</div>
+        ${sim ? `<div class="sheet">${simRow('Point relais', sim.relay)}${simRow('Domicile', sim.home)}
+          ${[...sim.cheapest.relay.slice(0, 2).map((o) => ['Relais moins cher', o]), ...sim.cheapest.home.slice(0, 2).map((o) => ['Domicile moins cher', o])]
+    .filter(([, o]) => o && o.code !== sim.relay?.code && o.code !== sim.home?.code).map(([t, o]) => simRow(`${t} (${o.code})`, o)).join('')}</div>
+          <p class="note">${esc(sim.count)} offre(s) dans le devis Sandbox, ${esc(String(sim.parcel.weight_kg).replace('.', ','))} kg, ${esc(sim.from.postcode)} → ${esc(sim.to.postcode)}. Prix du Sandbox, à confirmer sur le compte réel avant toute décision.</p>` : ''}</section>
+    </div>`;
   },
 
   requests: () => {
@@ -705,6 +845,7 @@ const LOADERS = {
   audit: async () => ({ audit: await api('/api/admin/audit') }),
   settings: async () => ({ settings: await api('/api/admin/settings') }),
   requests: async () => ({ requests: await api('/api/admin/requests') }),
+  shipping: async () => ({ shipping: await api('/api/admin/shipping') }),
 };
 async function load(screen = state.screen) {
   const loader = LOADERS[screen];
@@ -720,7 +861,8 @@ async function load(screen = state.screen) {
 function navigate() {
   if (!state.session?.authenticated) return;
   const r = routeFromHash();
-  const patch = { screen: r.screen, id: r.id ?? null, error: null, notice: null, contact: null, openedRequest: null, deviceOptions: null, form: {} };
+  const patch = { screen: r.screen, id: r.id ?? null, error: null, notice: null, contact: null, openedRequest: null, deviceOptions: null, form: {},
+    labelDoc: null, bxCheck: null, bxSim: null };
   if (r.screen === 'orders' && r.filter) patch.filter = r.filter;
   if (r.screen === 'inventory' && state.screen !== 'inventory') patch.saved = null;
   set(patch);
@@ -1020,6 +1162,73 @@ const actions = {
     return sensitive(async () => { await api('/api/admin/outbox/reconcile', { id, decision: 'delivered' }); await load('health'); set({ notice: 'E-mail classé comme envoyé.' }); }); },
   'email-resend': (el) => { const id = Number(el.dataset.value); if (!window.confirm('Renvoyer cet e-mail au client ? À faire seulement s’il n’apparaît pas dans Resend.')) return undefined;
     return sensitive(async () => { await api('/api/admin/outbox/reconcile', { id, decision: 'resend' }); await load('health'); set({ notice: 'E-mail renvoyé.' }); }); },
+  // ---- bordereaux et expéditions Boxtal (Sandbox) ----
+  'bx-test': (el) => {
+    const method = el.dataset.value;
+    if (!window.confirm(`Générer un bordereau d’essai Sandbox (${method === 'relay' ? 'point relais' : 'domicile'}) vers ton adresse d’expéditeur ? Fictif, aucun achat réel.`)) return undefined;
+    return sensitive(async () => { const r = await api('/api/admin/shipping/test-label', { method }); set({ data: { ...state.data, shipping: r.overview }, labelDoc: null, notice: LABEL_RESULTS[r.result] ?? null }); });
+  },
+  'bx-test-document': (el) => { const id = el.dataset.value; return sensitive(async () => { const r = await api(`/api/admin/shipping/labels/${id}/document`, {}); set({ labelDoc: { id, url: r.ready ? r.url : null } }); }); },
+  'bx-test-refresh': (el) => { const id = el.dataset.value; return guarded(async () => { const r = await api(`/api/admin/shipping/labels/${id}/refresh`, {}); set({ data: { ...state.data, shipping: r.overview }, notice: 'Suivi relu chez Boxtal.' }); }); },
+  'bx-test-cancel': (el) => {
+    const id = el.dataset.value;
+    if (!window.confirm('Annuler ce bordereau d’essai chez Boxtal ?')) return undefined;
+    return sensitive(async () => { const r = await api(`/api/admin/shipping/labels/${id}/cancel`, {}); set({ data: { ...state.data, shipping: r.overview }, labelDoc: null, notice: LABEL_RESULTS[r.result] ?? null }); });
+  },
+  'bx-test-exists': (el) => {
+    const id = el.dataset.value;
+    const ref = value(`bx-ref-${id}`);
+    if (!/^[A-Za-z0-9_-]{4,60}$/.test(ref)) return set({ error: 'invalid_request' });
+    return sensitive(async () => { const r = await api(`/api/admin/shipping/labels/${id}/decision`, { decision: 'exists', boxtal_ref: ref }); set({ data: { ...state.data, shipping: r.overview }, notice: 'Bordereau rattaché : aucun second achat.' }); });
+  },
+  'bx-test-absent': (el) => {
+    const id = el.dataset.value;
+    if (!window.confirm('Confirmer qu’aucun envoi « SAYLESS-ESSAI-… » n’apparaît dans le Sandbox Boxtal ?')) return undefined;
+    return sensitive(async () => { const r = await api(`/api/admin/shipping/labels/${id}/decision`, { decision: 'absent' }); set({ data: { ...state.data, shipping: r.overview }, notice: 'Noté : un nouvel essai peut être demandé.' }); });
+  },
+  'label-create': () => {
+    if (!window.confirm('Générer un bordereau Boxtal Sandbox pour cette commande ? Bordereau fictif, aucun achat réel.')) return undefined;
+    return sensitive(async () => { const r = await api(`/api/admin/orders/${state.id}/label`, {}); set({ data: { ...state.data, order: r.order }, labelDoc: null, notice: LABEL_RESULTS[r.result] ?? null }); });
+  },
+  'label-document': () => sensitive(async () => { const r = await api(`/api/admin/orders/${state.id}/label-document`, {}); set({ labelDoc: { id: state.id, url: r.ready ? r.url : null } }); }),
+  'label-refresh': () => guarded(async () => { const r = await api(`/api/admin/orders/${state.id}/label-refresh`, {}); set({ data: { ...state.data, order: r.order }, notice: 'Suivi relu chez Boxtal.' }); }),
+  'label-cancel': () => {
+    if (!window.confirm('Annuler ce bordereau chez Boxtal ? À faire seulement avant le dépôt du colis.')) return undefined;
+    return sensitive(async () => { const r = await api(`/api/admin/orders/${state.id}/label-cancel`, {}); set({ data: { ...state.data, order: r.order }, labelDoc: null, notice: LABEL_RESULTS[r.result] ?? null }); });
+  },
+  'label-exists': () => {
+    const ref = value('boxtal-ref');
+    if (!/^[A-Za-z0-9_-]{4,60}$/.test(ref)) return set({ error: 'invalid_request' });
+    return sensitive(async () => { const r = await api(`/api/admin/orders/${state.id}/label-decision`, { decision: 'exists', boxtal_ref: ref }); set({ data: { ...state.data, order: r.order }, notice: 'Bordereau rattaché : aucun second achat.' }); });
+  },
+  'label-absent': () => {
+    if (!window.confirm('Confirmer qu’aucun envoi « SAYLESS-… » de cette commande n’apparaît dans le Sandbox Boxtal ? Un nouveau bordereau pourra être demandé.')) return undefined;
+    return sensitive(async () => { const r = await api(`/api/admin/orders/${state.id}/label-decision`, { decision: 'absent' }); set({ data: { ...state.data, order: r.order }, notice: 'Noté : un nouveau bordereau peut être demandé.' }); });
+  },
+  'bx-mode': (el) => {
+    const mode = el.dataset.value;
+    if (mode === state.data.shipping?.settings.mode) return undefined;
+    return sensitive(async () => { set({ data: { ...state.data, shipping: await api('/api/admin/shipping/settings', { mode }) }, notice: mode === 'sandbox' ? 'Boxtal Sandbox activé : bordereaux fictifs uniquement.' : 'Boxtal coupé.' }); });
+  },
+  'bx-check': () => guarded(async () => { set({ bxCheck: await api('/api/admin/shipping/check', {}) }); }),
+  'bx-subscribe': () => sensitive(async () => { const r = await api('/api/admin/shipping/subscribe', {}); set({ data: { ...state.data, shipping: r.overview }, notice: `Suivi automatique actif (${r.events.join(', ')}).` }); }),
+  'bx-save-offers': () => {
+    const num = (id) => Number(value(id).replace(',', '.'));
+    const body = { offer_relay: value('bx-relay'), offer_home: value('bx-home'), label_format: value('bx-format'),
+      parcel: { weight_kg: num('bx-weight'), length_cm: num('bx-length'), width_cm: num('bx-width'), height_cm: num('bx-height') } };
+    return sensitive(async () => { set({ data: { ...state.data, shipping: await api('/api/admin/shipping/settings', body) }, notice: 'Offres et colis enregistrés.' }); });
+  },
+  'bx-save-sender': () => {
+    const sender = { first_name: value('bx-first'), last_name: value('bx-last'), company: value('bx-company'), email: value('bx-email'), phone: value('bx-phone'),
+      street: value('bx-street'), line2: value('bx-line2'), postcode: value('bx-postcode'), city: value('bx-city') };
+    return sensitive(async () => { set({ data: { ...state.data, shipping: await api('/api/admin/shipping/settings', { sender }) }, notice: 'Expéditeur enregistré (chiffré).' }); });
+  },
+  'bx-simulate': () => {
+    const postcode = value('bx-to-postcode');
+    const city = value('bx-to-city');
+    state.form = { ...state.form, simPostcode: postcode, simCity: city };
+    return guarded(async () => { set({ bxSim: await api('/api/admin/shipping/simulate', { postcode, city }) }); });
+  },
 };
 function deviceLabel() {
   const ua = navigator.userAgent;

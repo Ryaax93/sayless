@@ -1,6 +1,21 @@
-# Contrat commun de la boutique — v1.5
+# Contrat commun de la boutique — v1.6
 
-**Statut : v1 proposée par Work le 24 novembre 2026 ; v1.1 et v1.2 implémentées par Claude et consommées par Work (`work/frontend-api-v1-2`) ; v1.3 = corrections de la revue de Work ; v1.4 = suite de la contre-revue v1.3 de Work, raccordée par Work (`ea66e60`) ; v1.5 (27 novembre) = empreinte des CGV obligatoire pour toute nouvelle tentative de paiement, proposée par Work et compatible avec sa boutique v1.4.** Rien n’est déployé. Le paiement reste fermé par défaut (`payments_enabled = 0`, boutique en pause).
+**Statut : v1 proposée par Work le 24 novembre 2026 ; v1.1 et v1.2 implémentées par Claude et consommées par Work (`work/frontend-api-v1-2`) ; v1.3 = corrections de la revue de Work ; v1.4 = suite de la contre-revue v1.3 de Work, raccordée par Work (`ea66e60`) ; v1.5 (27 novembre) = empreinte des CGV obligatoire pour toute nouvelle tentative de paiement, proposée par Work et compatible avec sa boutique v1.4 ; v1.6 (28 novembre) = points relais Boxtal (Sandbox) et lien de suivi, changements seulement additifs, à valider par Work.** Rien n’est déployé. Le paiement reste fermé par défaut (`payments_enabled = 0`, boutique en pause).
+
+## Changements v1.6 (28 novembre) — Boxtal Sandbox, additifs, à valider par Work
+
+Aucun champ retiré ni renommé ; la boutique v1.5 fonctionne sans changement (vérifié par ses 74 tests et les 13 d'intégration).
+
+- **Points relais réels** (`GET /api/relay-points`) : fournis par Boxtal (Sandbox) pour l'offre « point relais » réglée dans STUDIO, quand le fondateur active Boxtal. Coupé : `503 relay_unavailable`, comme avant.
+  - L'identifiant reste opaque : `bx.<offre>.<code>`, 80 caractères au plus.
+  - `network` donne le nom du transporteur (« Chronopost », « Mondial Relay »).
+- **Champs facultatifs d'un point**, pour une carte (absents s'ils sont inconnus, jamais dans le devis ni dans la commande) :
+  - `position` : `{"lat", "lng"}` en degrés ;
+  - `opening_days` : `[{"day": "MONDAY", "periods": [{"open": "10:00", "close": "19:00"}]}]` ; un jour sans période est fermé, un jour absent est inconnu ;
+  - `distance_m` : distance au centre du code postal recherché, en mètres.
+- **Point revérifié au devis et au paiement** : un point non renvoyé par Boxtal depuis 24 heures donne `422 invalid_relay`. La boutique relance alors la recherche ; aucun appel à Boxtal n'a lieu au moment de payer.
+- **Suivi client** (`GET /api/order`) : `tracking.url`, lien https de la page de suivi du transporteur, ou `null`.
+- **Carte** : proposition dans `docs/BOXTAL.md`, section 7 (option A : ces champs sur la carte de Work ; option B : composant carte officiel de Boxtal, avec une route de jeton à ajouter par Claude).
 
 ## Changements v1.5 (27 novembre)
 
@@ -138,7 +153,7 @@ Relais (v1.3) : `"relay": {"id", "label", "network", "postcode", "city", "addres
 
 ## Points relais
 
-`GET /api/relay-points?postcode=75016&country=FR` → `{"points": [{"id", "name", "network", "postcode", "city", "address": {"line1", "line2", "postcode", "city", "country"}}]}` depuis le fournisseur choisi après la pesée. Mêmes refus de destination que le devis (`422 postcode_required`, `422 destination_not_supported`) ; points fermés ou hors zone écartés (v1.3). Choix accessible en liste en complément d’une carte. Aucun point fictif. Fournisseur absent : `503 relay_unavailable`.
+`GET /api/relay-points?postcode=75016&country=FR` → `{"points": [{"id", "name", "network", "postcode", "city", "address": {"line1", "line2", "postcode", "city", "country"}, "position"?, "opening_days"?, "distance_m"?}]}` depuis Boxtal (Sandbox, v1.6) ; champs suivis de « ? » facultatifs. Mêmes refus de destination que le devis (`422 postcode_required`, `422 destination_not_supported`) ; points fermés ou hors zone écartés (v1.3). Choix accessible en liste en complément d’une carte. Aucun point fictif. Fournisseur absent : `503 relay_unavailable`.
 
 ## Checkout Stripe
 
@@ -187,7 +202,7 @@ Réponse : `{"url": "https://checkout.stripe.com/...", "order_reference": "SL-XX
 - `POST /api/checkout/status` avec `{"order_reference", "session_id"}` (les deux sont exigés ensemble) → `{"order_reference", "payment_status": "pending | processing | paid | review | expired | failed | refunded", "updated_at"}`. Aucune donnée personnelle. Le serveur peut relire Stripe pour accélérer la confirmation. Afficher « Confirmation en cours » tant que `pending` ou `processing`.
 - L’annulation dans le navigateur ne libère rien : expiration, confirmation Stripe et balayage font autorité.
 - `POST /api/order/lookup` `{"reference", "email"}` → toujours `200 {"accepted": true}`, que la commande existe ou non (aucune énumération). Si la référence et l’adresse correspondent, un lien valable 30 minutes part par e-mail : `<origine>/#/suivi?t=<jeton>`. Limité à 10 demandes par client et par 10 minutes.
-- `GET /api/order` avec `Authorization: Bearer <jeton>` → `{"order_reference", "payment_status", "items": [{"size", "quantity"}], "shipping", "relay": {"name", "city", "postcode"} | null, "steps": [{"step": "prepared | shipped | delivered | returned", "at"}], "tracking": {"carrier", "number"} | null, "updated_at"}`. Aucune donnée personnelle. Jeton absent, faux ou expiré : `401 unauthenticated`.
+- `GET /api/order` avec `Authorization: Bearer <jeton>` → `{"order_reference", "payment_status", "items": [{"size", "quantity"}], "shipping", "relay": {"name", "city", "postcode"} | null, "steps": [{"step": "prepared | shipped | delivered | returned", "at"}], "tracking": {"carrier", "number", "url"} | null, "updated_at"}` (`url` : v1.6, lien du transporteur ou `null`). Aucune donnée personnelle. Jeton absent, faux ou expiré : `401 unauthenticated`.
 - Les deux routes répondent `503 not_configured` tant que l’envoi d’e-mails (Resend, domaine vérifié) et le chiffrement ne sont pas configurés.
 - Numérotation : `order_reference` publique et aléatoire pour le client ; numéro séquentiel (0001…) attribué au paiement pour STUDIO et la comptabilité.
 

@@ -20,7 +20,8 @@ import { markRestoredEmails, parisClock } from './notify.mjs';
 const internal = (name) => name.startsWith('sqlite_') || name.startsWith('_cf_') || name === 'd1_migrations';
 // Tables copiées sans leurs lignes : jeton VAPID (droit d'envoi de 12 h au plus, jamais dans une
 // sauvegarde). La table est recréée vide à la restauration ; le premier envoi en émet un nouveau.
-const SCHEMA_ONLY = new Set(['vapid_tokens']);
+// Caches recalculables (jeton VAPID, points relais renvoyés par Boxtal) : schéma seul, jamais de lignes.
+const SCHEMA_ONLY = new Set(['vapid_tokens', 'relay_points', 'relay_searches']);
 const SCHEMA = `SELECT type, name, tbl_name, sql FROM sqlite_master
   WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid`;
 // Tables sans lesquelles une restauration n'a pas de sens.

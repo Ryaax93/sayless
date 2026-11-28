@@ -102,7 +102,8 @@ export async function readOrder(env, request, deps) {
     shipping: order.shipping_method,
     relay: relay ? { name: relay.name, city: relay.address?.city ?? null, postcode: relay.address?.postcode ?? null } : null,
     steps: events.map((e) => ({ step: e.kind, at: iso(e.at) })),
-    tracking: shipped ? { carrier: detail.carrier ?? null, number: detail.tracking ?? null } : null,
+    // v1.6 : lien de suivi du transporteur (https, domaine du transporteur), seulement s'il est connu.
+    tracking: shipped ? { carrier: detail.carrier ?? null, number: detail.tracking ?? null, url: typeof detail.url === 'string' && detail.url.startsWith('https://') ? detail.url : null } : null,
     updated_at: iso(order.updated_at),
   };
 }

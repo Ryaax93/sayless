@@ -1,5 +1,30 @@
 # Journal des modifications
 
+## 2026-11-28 — Claude : expéditions Boxtal en Sandbox
+
+Mission du fondateur du 28 novembre à 23 h, après le GO de Work sur `c8e9a33` et la réception réelle confirmée sur l'iPhone. **Sandbox uniquement** : aucune clé de production, aucun achat d'étiquette, aucun frais, aucun déploiement, boutique publique inchangée. Détail : `docs/BOXTAL.md` ; `docs/AUDIT-V2-CLAUDE.md`, section 18.
+
+- **Client Boxtal v3** (`backend/src/boxtal.mjs`) :
+  - Sandbox seul : aucune adresse de production dans le code ;
+  - coupé par défaut, activé dans STUDIO sous Face ID, refusé si `ENVIRONMENT=production` ;
+  - erreurs classées (refus, clés refusées, quota, panne passagère, réponse incertaine, requête jamais partie) ; messages de Boxtal jamais relayés tels quels ;
+  - devis par l'API v1 du Sandbox (la v3 n'en a pas encore) ; signature des webhooks vérifiée en temps constant.
+- **Points relais réels** pour la boutique : recherche par offre, cache D1 de 6 h sans adresse de client, point revérifié au paiement (vu depuis moins de 24 h), dernière liste servie si Boxtal est injoignable. Contrat **v1.6** additif (`position`, `opening_days`, `distance_m`, `tracking.url`), à valider par Work.
+- **Bordereaux fictifs depuis STUDIO** (migration additive `0012_boxtal_sandbox.sql`) :
+  - réservation en base avant l'appel ; index unique : un seul bordereau actif par commande ;
+  - réponse perdue : « à vérifier », jamais rachetée ; rattachement par webhook portant l'identifiant externe, ou décision du fondateur vérifiée chez Boxtal ;
+  - annulation avant dépôt ; PDF demandé à chaque ouverture sous Face ID, jamais stocké ;
+  - bordereau d'essai sans commande, de l'expéditeur vers lui-même.
+- **Suivi automatique :** webhook signé `/webhooks/boxtal`, abonnements créés depuis STUDIO sans doublon, relève de secours de 3 colis toutes les 10 min. Étapes expédiée, remise et retournée posées une seule fois ; lien du transporteur gardé seulement en https et sur un domaine connu.
+- **Notifications :** Discord (#expéditions, #alertes), iPhone ; e-mail « Ta commande est en route » complété par « Suivre le colis : <lien> ».
+- **STUDIO** (Plus › Expéditions) : connexion, mode Sandbox ou Coupé, suivi automatique, offres et colis, expéditeur chiffré, simulation des tarifs face à 4,90 € et 8,50 €, bordereaux à vérifier, bordereau d'essai. Section bordereau dans chaque commande. Direction artistique inchangée : classes et composants existants uniquement.
+- **Assistant TEST :** secrets `BOXTAL_SANDBOX_ACCESS_KEY` et `BOXTAL_SANDBOX_SECRET_KEY` ; commande `boxtal-webhook` (secret créé sur le PC, jamais affiché).
+- **Offre gratuite :** webhook de suivi 10 requêtes D1, aucun appel externe ; bundles 1 153 Kio (Worker) et 160 Kio (fonctions de la boutique) ; aucun `nodejs_compat`.
+- **Tests :** `tests/backend/boxtal.test.mjs`, B01 à B22, contre un Boxtal simulé (dans `test:backend`, CI Linux et Windows) ; recette Chrome de STUDIO complétée (bordereau à vérifier, bordereau créé, écran Expéditions). T03 attend le nouveau champ `shipping` de `/health`.
+- **Contre-audit Apple Push de Work (`df398ee`) intégré :** `test:review:apple` en CI et dans le bloc A ; formulation « refusés à coup sûr » corrigée dans `docs/NOTIFICATIONS-PUSH.md` et ce journal.
+- **Non testé :** le vrai Sandbox Boxtal (authentification, forme des réponses, offres du compte, signature réelle, devis v1 avec les clés v3), la recherche depuis la boutique hébergée, le temps de calcul hébergé. La carte de la boutique reste à Work (proposition : `docs/BOXTAL.md`, section 7).
+- Aucun déploiement ni fusion. Rien sur `main`, `v2`, le DNS, la boutique publique, Stripe réel ou Boxtal production.
+
 ## 2026-11-28 — Work : contre-audit Apple Push c8e9a33
 
 - Retrait de Topic vérifié sur le chemin commun manuel/automatique et les réessais ; en-têtes restants, VAPID et chiffrement contrôlés indépendamment. Aucun ancien fichier de test modifié.
@@ -13,7 +38,7 @@
 Recette réelle du fondateur sur `d05cf65` (TEST déployé, migrations appliquées) : « Envoyer un essai », le 28 novembre à 17 h 28, refusé par Apple avec **400 BadWebPushTopic**. Troisième contre-audit de Work (`402b1ff`) : GO pour la recette TEST, réserve P3-R1. Détail : `docs/NOTIFICATIONS-PUSH.md`, sections 5 et 6 ; `docs/AUDIT-V2-CLAUDE.md`, section 17.
 
 - **Valeur envoyée :** `Topic: push_test` (type du message, 9 caractères). Alphabet et longueur conformes à la RFC 8030, mais aucun texte base64url n'a une longueur 4n + 1 ; `daily_report` (12) avait été accepté à 10 h.
-- **Types touchés :** sur 30 types envoyés aux appareils, 8 étaient refusés à coup sûr (`technical`, `backup_failed`, `low_stock`…), 14 dépendaient de la tolérance d'Apple aux bits de remplissage, 8 étaient décodables. Le message du commit `9f35e0c` annonçait à tort douze types : ce compte incluait des types qui ne partent jamais vers l'iPhone.
+- **Types touchés :** sur 30 types envoyés aux appareils, 8 étaient incompatibles avec l'hypothèse d'un décodage base64url (prédiction ; seul `push_test` a été refusé en recette) (`technical`, `backup_failed`, `low_stock`…), 14 dépendaient de la tolérance d'Apple aux bits de remplissage, 8 étaient décodables. Le message du commit `9f35e0c` annonçait à tort douze types : ce compte incluait des types qui ne partent jamais vers l'iPhone.
 - **Correction :** plus aucun en-tête Topic, pour l'essai comme pour les envois automatiques. Il est facultatif, et il faisait remplacer une notification non remise par la suivante du même type. Les en-têtes sont réunis dans `pushHeaders`. Clés, abonnements, Face ID, secrets et données inchangés.
 - **P3-R1a et P3-R1b :**
   - les identités de tentative d'appareil (`deviceAttempts`) sont propagées, en remise comme en échec ;

@@ -93,6 +93,22 @@ export function normalizeRelay(raw) {
   return { id: raw.id.slice(0, 80), name: text(raw.name) ?? 'Point relais', network: text(raw.network, 40), address,
     open: raw.open !== false };
 }
+// Compléments facultatifs d'un point (v1.6, pour une carte) : position, horaires, distance. Absents
+// si le fournisseur ne les donne pas ; jamais dans le devis ni dans la commande.
+const HOURS = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+export function relayExtras(raw) {
+  const out = {};
+  const lat = Number(raw?.position?.lat);
+  const lng = Number(raw?.position?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) out.position = { lat, lng };
+  if (Array.isArray(raw?.opening_days)) {
+    out.opening_days = raw.opening_days.filter((d) => typeof d?.day === 'string' && Array.isArray(d.periods)).slice(0, 7)
+      .map((d) => ({ day: d.day.slice(0, 9), periods: d.periods.filter((p) => HOURS.test(p?.open ?? '') && HOURS.test(p?.close ?? '')).slice(0, 4)
+        .map((p) => ({ open: p.open, close: p.close })) }));
+  }
+  if (Number.isSafeInteger(raw?.distance_m) && raw.distance_m >= 0) out.distance_m = raw.distance_m;
+  return out;
+}
 
 // Recherche de points relais : mêmes refus de destination que le devis, points hors zone écartés.
 export async function searchRelays(env, deps, { postcode, country = 'FR' }) {
@@ -100,7 +116,7 @@ export async function searchRelays(env, deps, { postcode, country = 'FR' }) {
   const settings = await getSettings(env.db).catch(() => { throw fail('service_unavailable'); });
   assertZone(settings, country, postcode);
   const points = [];
-  for (const raw of (await deps.relays.search(postcode)) ?? []) {
+  for (const raw of (await deps.relays.search(postcode, { country, settings })) ?? []) {
     const relay = normalizeRelay(raw);
     if (!relay || !relay.open) continue;
     try {
@@ -109,7 +125,7 @@ export async function searchRelays(env, deps, { postcode, country = 'FR' }) {
       continue;
     }
     points.push({ id: relay.id, name: relay.name, network: relay.network, postcode: relay.address.postcode,
-      city: relay.address.city, address: relay.address });
+      city: relay.address.city, address: relay.address, ...relayExtras(raw) });
   }
   return { points };
 }

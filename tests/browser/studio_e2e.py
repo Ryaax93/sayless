@@ -65,7 +65,7 @@ def main():
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=os.setsid)
         try:
             wait_ready()
-            browse(lambda: seed(state, env), keys, lambda: seed(state, env, SEED_FAILURES))
+            browse(lambda: seed(state, env), keys, lambda: seed(state, env, SEED_FAILURES), lambda: seed(state, env, SEED_LABEL))
         finally:
             os.killpg(server.pid, signal.SIGTERM)
             server.wait(timeout=20)
@@ -93,7 +93,20 @@ INSERT INTO orders (id, number, reference, source, status, review_reason, subtot
 VALUES ('00000000-0000-4000-8000-000000000002', 2, 'SL-TEST-0002', 'legacy_link', 'review', 'settled_near_inventory', 7500, 0, 7500, 'eur',
   'cs_test_e2e_2', strftime('%s','now') - 600, strftime('%s','now') - 600, strftime('%s','now'));
 INSERT INTO order_items (order_id, line, product_id, sku, quantity, unit_price_cents) VALUES ('00000000-0000-4000-8000-000000000002', 1, 'pink-001', 'ZH-PINK-S', 1, 7500);
+INSERT INTO shipping_labels (id, order_id, attempt, external_id, mode, method, offer, pickup_point, state, error_code, requested_at, updated_at)
+VALUES ('lbl-e2e-1', '00000000-0000-4000-8000-000000000001', 1, 'SAYLESS-0001-E2E1', 'sandbox', 'relay', 'CHRP-Chrono2ShopDirect', 'TEST01', 'uncertain', 'timeout',
+  strftime('%s','now') - 300, strftime('%s','now') - 300);
 """
+
+
+# Bordereau Sandbox confirmé (données fictives) : prix, bordereau prêt, colis déposé chez le transporteur.
+SEED_LABEL = " ".join([
+    "INSERT INTO shipping_labels (id, order_id, attempt, external_id, mode, method, offer, pickup_point, state, boxtal_id, boxtal_status, price_ht_cents,",
+    "documents_at, tracking_number, tracking_url, tracking_status, tracking_at, requested_at, updated_at) VALUES ('lbl-e2e-2',",
+    "'00000000-0000-4000-8000-000000000001', 2, 'SAYLESS-0001-E2E2', 'sandbox', 'relay', 'CHRP-Chrono2ShopDirect', 'TEST01', 'created', '2611281200CHRPE2E',",
+    "'CONFIRMED', 450, strftime('%s','now'), 'CRE2E0001', 'https://www.laposte.fr/outils/suivre-vos-envois?code=CRE2E0001', 'SHIPPED',",
+    "strftime('%s','now'), strftime('%s','now') - 60, strftime('%s','now'));",
+])
 
 
 def seed(state, env, sql=None):
@@ -132,7 +145,7 @@ def wait_ready():
     raise SystemExit("le Worker local n'a pas démarré")
 
 
-def browse(seed_orders, keys, seed_failures):
+def browse(seed_orders, keys, seed_failures, seed_label):
     problems = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-first-run", "--ignore-certificate-errors"])
@@ -197,6 +210,25 @@ def browse(seed_orders, keys, seed_failures):
         page.wait_for_selector("text=Suivi mis à jour.")
         assert page.locator("[data-action=fulfil][data-value=shipped]").count() == 1, "étape suivante : expédition"
         shot("07c-commande-preparee")
+        # Bordereau Boxtal Sandbox « à vérifier » (réponse perdue) : décision du fondateur sous Face ID.
+        page.wait_for_selector("#bordereau")
+        assert "Réponse de Boxtal perdue" in page.locator("#bordereau + .sheet").inner_text()
+        assert "SAYLESS-0001-E2E1" in page.locator("#bordereau + .sheet").inner_text()
+        shot("07f-bordereau-a-verifier")
+        page.once("dialog", lambda d: d.accept())
+        page.click("[data-action=label-absent]")
+        page.wait_for_selector("text=un nouveau bordereau peut être demandé", timeout=15000)
+        assert "Non créé" in page.locator("#bordereau + .sheet").inner_text()
+        shot("07g-bordereau-tranche")
+        # Second bordereau confirmé par Boxtal (créé, puis colis déposé) : prix, référence et lien du transporteur.
+        seed_label()
+        page.reload()
+        page.wait_for_selector("text=Colis déposé")
+        sheet = page.locator("#bordereau + .sheet").inner_text()
+        assert "réf. Boxtal 2611281200CHRPE2E" in sheet and "4,50" in sheet and "prêt à imprimer" in sheet, sheet
+        assert page.locator("#bordereau + .sheet a.link[href^='https://www.laposte.fr/']").count() == 1
+        page.wait_for_timeout(300)
+        shot("07h-bordereau-cree")
         page.goto(f"{ORIGIN}/#/commandes/00000000-0000-4000-8000-000000000002")
         page.wait_for_selector("[data-fk=restore]")
         page.wait_for_timeout(300)
@@ -210,7 +242,7 @@ def browse(seed_orders, keys, seed_failures):
                                       ("#/finances", "09-finances", "#fin-invest"), ("#/plus", "10-plus", "nav.sheet"), ("#/notifications", "11-notifications", ".sheet"),
                                       ("#/drops", "12-drops", "#np-name"), ("#/performances", "13-performances", ".sizebar, .sheet"),
                                       ("#/sante", "14-sante", ".sheet"), ("#/reglages", "15-reglages", ".seg"), ("#/historique", "16-historique", ".sheet"),
-                                      ("#/demandes", "17-demandes", ".list")]:
+                                      ("#/demandes", "17-demandes", ".list"), ("#/expeditions", "18-expeditions", "#bx-relay")]:
             page.goto(f"{ORIGIN}/{route}")
             page.wait_for_selector(selector)
             page.wait_for_timeout(900)
@@ -265,6 +297,15 @@ def browse(seed_orders, keys, seed_failures):
         page.goto(f"{ORIGIN}/#/stock")
         page.wait_for_selector(".grid")
         shot("21-ordinateur-stock")
+        page.goto(f"{ORIGIN}/#/expeditions")
+        page.wait_for_selector("#bx-relay")
+        assert "Clés Sandbox à saisir" in page.locator(".body").inner_text(), "sans clés : Boxtal annoncé à configurer"
+        assert page.locator("[data-action=bx-mode][data-value=sandbox]").is_disabled(), "Sandbox non activable sans clés"
+        assert "Disponible une fois le Sandbox actif" in page.locator("#bx-essai + .sheet").inner_text(), "essai indisponible sans Sandbox"
+        page.wait_for_timeout(600)
+        shot("22-ordinateur-expeditions")
+        page.goto(f"{ORIGIN}/#/historique")
+        page.wait_for_selector("text=Bordereau rapproché")
         browser.close()
     real = [x for x in problems if "favicon" not in x]
     if real:

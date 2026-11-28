@@ -15,6 +15,9 @@ import { intentStatement, pendingIntents, processMailIntents } from './intents.m
 import { attemptsOf, explainCode, fingerprint, pushReady, sendToDevices, validSubscription, vapidSelfCheck } from './push.mjs';
 import { listBackups } from './backup.mjs';
 import { COST, fits } from './budget.mjs';
+import { boxtalStatus, carrierName } from './boxtal.mjs';
+import { cancelLabel, checkBoxtal, decideLabel, ensureSubscriptions, labelDocument, labelFor, latestLabel, orderShipping, refreshLabel,
+  requestLabel, requestTestLabel, saveShippingSettings, shippingHealth, shippingOverview, simulateRates } from './shipping.mjs';
 
 const DEFAULT_REFERENCE_TOTAL = 26; // déclaration théorique du DROP 01, jamais imposée au stock
 const PAID_LIKE = `('paid', 'paid_no_stock', 'review', 'partially_refunded', 'refunded')`;
@@ -73,6 +76,7 @@ async function orderDetail(ctx, id) {
   const contact = await one(ctx.db, 'SELECT archived_at FROM order_contacts WHERE order_id = ?', id);
   const returns = await all(ctx.db, 'SELECT sku, quantity, resellable, at FROM return_checks WHERE order_id = ?', id);
   const held = await one(ctx.db, `SELECT -d_on_hand AS q FROM stock_movements WHERE ref = ? AND reason = 'legacy_link_sale'`, `link:${o.stripe_session_id}`);
+  const shipping = await orderShipping(ctx, o, await getSettings(ctx.db));
   const fee = o.stripe_fee_cents;
   return { ...orderSummary(o), relay: safeJson(o.relay_snapshot) ?? (o.relay_id ? { id: o.relay_id, name: o.relay_label } : null),
     items: items.map((i) => ({ sku: i.sku, size: i.size ?? null, quantity: i.quantity, unit_price_cents: i.unit_price_cents, name: i.name })),
@@ -81,6 +85,7 @@ async function orderDetail(ctx, id) {
     refunds: refunds.map((r) => ({ amount_cents: r.amount_cents, at: iso(r.created_at) })),
     events: events.map((e) => ({ kind: e.kind, detail: safeJson(e.detail), at: iso(e.at) })),
     shipment: o.label_status ? { label_status: o.label_status, tracking: o.tracking, carrier_ref: o.carrier_ref } : null,
+    shipping,
     contact: contact ? { stored: true, archived: Boolean(contact.archived_at) } : { stored: false, archived: false },
     returns: returns.map((r) => ({ sku: r.sku, quantity: r.quantity, resellable: Boolean(r.resellable), at: iso(r.at) })),
     held_quantity: held?.q ?? 0, terms_version: o.terms_version ?? null,
@@ -96,6 +101,16 @@ async function orderDetail(ctx, id) {
         && Boolean(o.shipped_at || o.returned_at || ['in_transit', 'available_at_relay', 'delivered', 'returned'].includes(o.tracking)
           || ['refunded', 'partially_refunded'].includes(o.status)),
     } };
+}
+
+// Points relais : Boxtal Sandbox (activé dans Expéditions) ou fournisseur simulé des tests.
+function relaysCheck(ctx, deps, settings) {
+  if (!deps.relays) return { id: 'relays', ok: false, blocker: false, text: 'Transporteur non raccordé : livraison à domicile seulement' };
+  if (!deps.boxtal) return { id: 'relays', ok: true, blocker: false, text: 'Points relais raccordés' };
+  const status = boxtalStatus(ctx, settings);
+  return { id: 'relays', ok: status.ready, blocker: false, text: status.ready
+    ? `Points relais Boxtal Sandbox (${carrierName(settings.boxtal_offer_relay)}) : bordereaux fictifs, aucun achat réel`
+    : 'Points relais Boxtal : à activer dans Expéditions (Sandbox)' };
 }
 
 // ---------- prérequis d'ouverture des ventes ----------
@@ -117,7 +132,7 @@ export async function readiness(ctx, deps) {
     { id: 'turnstile', ok: turnstile, blocker: true, text: ctx.TURNSTILE_SECRET ? 'Contrôle anti-abus actif' : turnstile ? 'Contrôle anti-abus simulé (test uniquement)' : 'Clé Turnstile à saisir' },
     { id: 'origin', ok: Boolean(ctx.PUBLIC_ORIGIN && ctx.APP_SECRET), blocker: true, text: ctx.PUBLIC_ORIGIN ? `Boutique : ${ctx.PUBLIC_ORIGIN}` : 'Adresse de la boutique à configurer' },
     { id: 'rates', ok: rates > 0, blocker: true, text: rates ? 'Tarifs de livraison enregistrés' : 'Tarifs de livraison manquants' },
-    { id: 'relays', ok: Boolean(deps.relays), blocker: false, text: deps.relays ? 'Points relais raccordés' : 'Transporteur non raccordé : livraison à domicile seulement' },
+    relaysCheck(ctx, deps, settings),
     { id: 'email', ok: emailReady(ctx), blocker: false, text: emailReady(ctx) ? 'E-mails clients actifs' : 'E-mails clients à configurer (Resend)' },
     { id: 'backups', ok: Boolean(ctx.BACKUPS && ctx.BACKUP_PUBLIC_KEY), blocker: false, text: ctx.BACKUP_PUBLIC_KEY ? 'Sauvegarde chiffrée configurée' : 'Sauvegarde chiffrée à configurer' },
     { id: 'legacy', ok: Boolean(settings.legacy_payment_link_id && settings.legacy_link_price_id), blocker: false, text: settings.legacy_payment_link_id ? 'Lien 1.0 reconnu' : 'Lien de paiement 1.0 à enregistrer' },
@@ -306,6 +321,9 @@ export async function handleStudio(request, ctx, { route, url, session, settings
   const path = url.pathname.replace(/\/+$/, '');
   const orderMatch = path.match(/^\/api\/admin\/orders\/([0-9a-f-]{36})(\/[a-z-]+)?$/);
   if (orderMatch) return orderRoutes(request, ctx, { method: request.method, id: orderMatch[1], action: orderMatch[2] ?? '', requireStepUp, deps, now });
+  // Bordereau d'essai du Sandbox (sans commande) : mêmes actions que pour une commande.
+  const testMatch = request.method === 'POST' && path.match(/^\/api\/admin\/shipping\/labels\/([0-9a-f-]{36})\/(document|refresh|cancel|decision)$/);
+  if (testMatch) return testLabelRoutes(request, ctx, { id: testMatch[1], action: testMatch[2], requireStepUp, deps, config });
 
   switch (route) {
     // ---- Aujourd'hui ----
@@ -593,6 +611,7 @@ export async function handleStudio(request, ctx, { route, url, session, settings
           ...(stuck ? [`${stuck} e-mail(s) client à mettre en file (nouvel essai automatique)`] : [])].join(' ; ') },
         backupCheck({ error: settings.backup_last_error, verified, now, configured: Boolean(ctx.BACKUPS && ctx.BACKUP_PUBLIC_KEY), kept: backups?.length ?? null }),
         { name: 'Conservation des données', state: settings.retention_enabled === '1' ? 'ok' : 'wait', detail: settings.retention_enabled === '1' ? 'Purge automatique active' : 'Purge coupée, en attente de ta validation des durées' },
+        await shippingHealth(ctx, settings),
       ];
       return json({ checks, readiness: ready, uncertain, outbox: failures, environment: ctx.ENVIRONMENT ?? 'local', origins: { shop: ctx.PUBLIC_ORIGIN ?? null, studio: config.origin } });
     }
@@ -653,6 +672,38 @@ export async function handleStudio(request, ctx, { route, url, session, settings
       const before = Number(url.searchParams.get('before') ?? 0) || Number.MAX_SAFE_INTEGER;
       const rows = await all(ctx.db, 'SELECT id, at, actor, action, target, result FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 50', before);
       return json({ entries: rows.map((r) => ({ ...r, at: iso(r.at) })), next: rows.length === 50 ? rows.at(-1).id : null });
+    }
+
+    // ---- expéditions Boxtal (Sandbox) ----
+    case 'GET /api/admin/shipping':
+      return json(await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }));
+    case 'POST /api/admin/shipping/settings': {
+      const body = await readJsonBody(request);
+      requireStepUp();
+      await saveShippingSettings(ctx, deps, body);
+      return json(await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }));
+    }
+    // Contrôle de connexion au Sandbox, en lecture seule (aucune création chez Boxtal).
+    case 'POST /api/admin/shipping/check':
+      return json(await checkBoxtal(ctx, deps));
+    // Abonnements aux webhooks (bordereau prêt, suivi) vers ce Worker : Face ID.
+    case 'POST /api/admin/shipping/subscribe': {
+      requireStepUp();
+      if (!boxtalStatus(ctx, settings).ready) throw fail('not_configured');
+      return json({ ...(await ensureSubscriptions(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` })),
+        overview: await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }) });
+    }
+    // Bordereau d'essai du Sandbox (Face ID) : sans commande, de l'expéditeur vers lui-même.
+    case 'POST /api/admin/shipping/test-label': {
+      const body = await readJsonBody(request);
+      requireStepUp();
+      const done = await requestTestLabel(ctx, deps, { method: body.method });
+      return json({ result: done.result, label: done.label, overview: await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }) });
+    }
+    // Simulation des tarifs (devis Sandbox, lecture seule).
+    case 'POST /api/admin/shipping/simulate': {
+      const body = await readJsonBody(request);
+      return json(await simulateRates(ctx, deps, { postcode: typeof body.postcode === 'string' ? body.postcode.trim() : '', city: body.city }));
     }
 
     // ---- réglages ----
@@ -866,6 +917,38 @@ async function settingsView(ctx, session, deps) {
   };
 }
 
+// ---------- bordereau d'essai (Sandbox, sans commande) ----------
+async function testLabelRoutes(request, ctx, { id, action, requireStepUp, deps, config }) {
+  const body = await readJsonBody(request);
+  const overview = async () => shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` });
+  if (!(await labelFor(ctx.db, { labelId: id }))) throw fail('not_found');
+  switch (action) {
+    case 'document':
+      requireStepUp();
+      return json(await labelDocument(ctx, deps, { labelId: id }));
+    case 'refresh': {
+      const current = await labelFor(ctx.db, { labelId: id });
+      if (!deps.boxtal || !['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
+      try {
+        await refreshLabel(ctx, deps, current);
+      } catch {
+        throw fail('service_unavailable');
+      }
+      return json({ overview: await overview() });
+    }
+    case 'cancel': {
+      requireStepUp();
+      const done = await cancelLabel(ctx, deps, { labelId: id });
+      return json({ result: done.result, overview: await overview() });
+    }
+    default: {
+      requireStepUp();
+      await decideLabel(ctx, deps, { labelId: id, decision: body.decision, boxtalRef: body.boxtal_ref ?? null });
+      return json({ overview: await overview() });
+    }
+  }
+}
+
 // ---------- actions sur une commande ----------
 async function orderRoutes(request, ctx, { method, id, action, requireStepUp, deps, now }) {
   if (method === 'GET' && action === '') return json(await orderDetail(ctx, id));
@@ -900,6 +983,39 @@ async function orderRoutes(request, ctx, { method, id, action, requireStepUp, de
       }
       if (shippedMail) await processMailIntents(ctx, deps, { only: `shipped:${id}` });
       return json(await orderDetail(ctx, id));
+    }
+    // Bordereau Boxtal Sandbox (fictif, aucun achat réel) : Face ID, jamais deux achats.
+    case '/label': {
+      requireStepUp();
+      const done = await requestLabel(ctx, deps, { orderId: id });
+      return json({ result: done.result, order: await orderDetail(ctx, id) });
+    }
+    case '/label-cancel': {
+      requireStepUp();
+      const done = await cancelLabel(ctx, deps, { orderId: id });
+      return json({ result: done.result, order: await orderDetail(ctx, id) });
+    }
+    // Lien du bordereau (PDF avec l'adresse du client) : Face ID et journal, jamais stocké.
+    case '/label-document': {
+      requireStepUp();
+      return json(await labelDocument(ctx, deps, { orderId: id }));
+    }
+    // Relève immédiate du bordereau et du suivi chez Boxtal (lecture seule).
+    case '/label-refresh': {
+      const current = await latestLabel(ctx.db, id);
+      if (!deps.boxtal || !current || !['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
+      try {
+        await refreshLabel(ctx, deps, current);
+      } catch {
+        throw fail('service_unavailable');
+      }
+      return json({ order: await orderDetail(ctx, id) });
+    }
+    // Bordereau « à vérifier » : décision du fondateur après contrôle dans Boxtal (Face ID).
+    case '/label-decision': {
+      requireStepUp();
+      await decideLabel(ctx, deps, { orderId: id, decision: body.decision, boxtalRef: body.boxtal_ref ?? null });
+      return json({ order: await orderDetail(ctx, id) });
     }
     // Commande « à vérifier » : décision du fondateur (Face ID).
     case '/resolve': {

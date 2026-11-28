@@ -9,12 +9,12 @@ Chaque notification de STUDIO a un type fixe. Le serveur en déduit le salon ; n
 | Salon conseillé | Secret du Worker | Ce qui y arrive |
 | --- | --- | --- |
 | #commandes | `DISCORD_WEBHOOK_COMMANDES` | Nouvelle commande (numéro, taille, montant, mode), vente 1.0, commande à vérifier, message client reçu (référence seulement) |
-| #expéditions | `DISCORD_WEBHOOK_EXPEDITIONS` | Colis expédié, en point relais, retiré, livré, non retiré |
+| #expéditions | `DISCORD_WEBHOOK_EXPEDITIONS` | Colis expédié, en point relais, retiré, livré, non retiré, incident de transport ; bordereau Boxtal (Sandbox) créé, prêt à imprimer, annulé, retrouvé |
 | #retours | `DISCORD_WEBHOOK_RETOURS` | Colis retourné, demande de retour ou de rétractation (référence seulement, jamais le message), remboursement |
 | #stock | `DISCORD_WEBHOOK_STOCK` | Stock faible, taille épuisée, fin du drop, vente payée sans pièce libre |
 | #finances | `DISCORD_WEBHOOK_FINANCES` | Montant Stripe différent, paiement échoué, litige, remboursement ou session inconnus |
 | #rapport-quotidien | `DISCORD_WEBHOOK_RAPPORT` | Rapport de 10 h |
-| #alertes | `DISCORD_WEBHOOK_ALERTES` | Pannes techniques, e-mail client à vérifier ou bloqué, CGV altérées, et tout type imprévu |
+| #alertes | `DISCORD_WEBHOOK_ALERTES` | Pannes techniques, e-mail client à vérifier ou bloqué, CGV altérées, bordereau Boxtal refusé ou à vérifier, deux bordereaux, clés Boxtal refusées, et tout type imprévu |
 | #sécurité | `DISCORD_WEBHOOK_SECURITE` | Nouvel appareil autorisé, code de secours utilisé, codes régénérés, compteur de passkey qui recule |
 | #état-du-site | `DISCORD_WEBHOOK_SITE` | Boutique ouverte ou mise en pause |
 | #sauvegardes | `DISCORD_WEBHOOK_SAUVEGARDES` | Sauvegarde échouée ou non configurée, sans contenu ni clé ni lien |

@@ -47,8 +47,8 @@ async function message(env, intent) {
     return { to: contact.email, ...orderConfirmationEmail({ order, items: await orderItems(db, order.id), origin: env.PUBLIC_ORIGIN }) };
   }
   const shipped = await one(db, `SELECT detail FROM order_events WHERE order_id = ? AND kind = 'shipped'`, order.id);
-  const { carrier = null, tracking = null } = shipped?.detail ? JSON.parse(shipped.detail) : {};
-  return { to: contact.email, ...shippedEmail({ order, carrier, tracking, origin: env.PUBLIC_ORIGIN }) };
+  const { carrier = null, tracking = null, url = null } = shipped?.detail ? JSON.parse(shipped.detail) : {};
+  return { to: contact.email, ...shippedEmail({ order, carrier, tracking, url: typeof url === 'string' && url.startsWith('https://') ? url : null, origin: env.PUBLIC_ORIGIN }) };
 }
 
 const reason = (error) => String(error?.code ?? error?.dbCode ?? error?.message ?? 'erreur').slice(0, 120);

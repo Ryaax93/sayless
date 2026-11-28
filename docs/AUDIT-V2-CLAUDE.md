@@ -259,14 +259,32 @@ Work refusait `56d960b` (NO GO) avec quatre nouveaux cas limites et une réserve
 | P3-R1a : ancien refus automatique déclarant le canal en panne | Identités de tentative d'appareil propagées ; mise en panne et incident conditionnés en SQL | P3-R1a (Work), N28, N30 |
 | P3-R1b : ancien succès résolvant un refus plus récent | Rétablissement et résolution conditionnés en SQL dans le même lot | P3-R1b (Work), N28, N29 |
 
-## 18. Risques et limites restants
+## 18. Expéditions Boxtal en Sandbox (28 novembre 2026, soir)
+
+Mission du fondateur après le GO de Work sur `c8e9a33` (TEST mis à jour, réception réelle confirmée sur l'iPhone). Sandbox uniquement : aucune clé de production, aucun achat, aucun déploiement par Claude. Détail : `docs/BOXTAL.md`.
+
+| Demande | Réalisation | Tests |
+| --- | --- | --- |
+| API Boxtal v3 | Client Sandbox seul (aucune adresse de production dans le code), Basic, erreurs classées : refus, clés, quota, passagère, incertaine, non envoyée | B01, B09, B21 |
+| Points relais de la boutique | `deps.relays` raccordé : recherche par offre, cache D1 de 6 h, point revérifié au paiement (moins de 24 h), champs de carte additifs (v1.6) | B02, B03 |
+| Bordereaux fictifs depuis STUDIO | Migration 0012 additive, réservation avant l'appel, index unique, Face ID, PDF jamais stocké, bordereau d'essai sans commande | B04, B05, B14, B20, B22 |
+| Réponses incertaines | « À vérifier », jamais racheté ; webhook portant l'identifiant externe ; décision du fondateur avec lecture chez Boxtal ; Worker arrêté pendant l'appel | B06, B07, B08 |
+| Suivi automatique | Webhook signé `x-bxt-signature`, relève de secours bornée, étapes uniques, e-mail « en route » avec lien | B10, B11, B12 |
+| Annulation | Avant dépôt seulement ; issue inconnue relue chez Boxtal | B13 |
+| Tarifs | Devis v1 du Sandbox (la v3 n'en a pas), marges face à 4,90 € et 8,50 € | B15 |
+| Offre gratuite | Webhook : 10 requêtes D1, aucun appel ; relève : 3 colis par passage, budgétés | B12, B17 |
+
+**Hors périmètre de Claude :** la carte dans la boutique (Work, `docs/BOXTAL.md`, section 7). **Décisions du fondateur :** compte sans SIRET en production, prix de livraison face au coût réel, poids du colis, option de carte.
+
+## 19. Risques et limites restants
 
 - **Cloudflare TEST :** installé par le fondateur le 27 novembre, avec Face ID sur son iPhone ; Discord, Stripe TEST et Resend configurés ; mis à jour sur `d05cf65` le 28 novembre (migrations appliquées, accès et sauvegardes conservés, d'après le fondateur). Rapport quotidien reçu sur l'iPhone à 10 h sur la version précédente. Pas encore constatés :
   - la réception d'un essai sur l'iPhone avec la correction du Topic ;
   - un paiement Stripe TEST complet ;
   - un e-mail Resend réel ;
   - VoiceOver sur l'iPhone ;
-  - un transporteur.
+  - un transporteur ;
+  - le vrai Sandbox Boxtal (authentification, réponses, offres du compte, signature des webhooks, devis v1 : `docs/BOXTAL.md`, section 11).
 - **Notifications :** Apple et Discord sont simulés dans les tests ; procédure dans `docs/NOTIFICATIONS-PUSH.md`. Le transport D1 local sur le PC du fondateur reste validé sous réserve (`docs/NOTIFICATIONS-PUSH.md`, section 7). Temps de calcul et requêtes D1 réels sur Cloudflare non mesurés.
 - Offre gratuite : requêtes D1 et appels externes désormais comptés et bornés (section 12) ; les 10 ms de calcul par invocation ne se mesurent pas en local : à relever dans les métriques du Worker de test. La sauvegarde a sa propre minute.
 - Windows : correction prouvée sous Linux avec des ports limités comme Windows et par la CI ; à confirmer sur le PC du fondateur.

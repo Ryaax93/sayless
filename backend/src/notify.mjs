@@ -19,12 +19,14 @@ const euros = (cents) => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
 // ne portent que des références, montants agrégés et états : aucune donnée de client.
 export const DISCORD_ROUTES = Object.freeze({
   commandes: ['order_paid', 'legacy_link_sale', 'legacy_link_review', 'address_out_of_zone', 'request_contact'],
-  expeditions: ['parcel_shipped', 'parcel_at_relay', 'parcel_picked_up', 'parcel_delivered', 'parcel_not_collected'],
+  expeditions: ['parcel_shipped', 'parcel_at_relay', 'parcel_picked_up', 'parcel_delivered', 'parcel_not_collected',
+    'label_created', 'label_ready', 'label_cancelled', 'label_recovered', 'parcel_incident'],
   retours: ['parcel_returned', 'request_return', 'request_withdrawal', 'refund'],
   stock: ['low_stock', 'size_sold_out', 'drop_sold_out', 'paid_without_stock', 'legacy_link_without_stock'],
   finances: ['payment_mismatch', 'payment_failed', 'dispute', 'unknown_refund', 'unknown_session'],
   rapport: ['daily_report'],
-  alertes: ['technical', 'channel_failure', 'push_device_expired', 'mail_intent_stuck', 'email_uncertain', 'contact_not_sealed', 'terms_integrity'],
+  alertes: ['technical', 'channel_failure', 'push_device_expired', 'mail_intent_stuck', 'email_uncertain', 'contact_not_sealed', 'terms_integrity',
+    'label_uncertain', 'label_rejected', 'label_duplicate', 'boxtal_auth'],
   securite: ['studio_passkey_added', 'studio_recovery_used', 'studio_counter_regressed', 'studio_codes_regenerated'],
   site: ['shop_opened', 'shop_paused'],
   sauvegardes: ['backup_failed', 'backup_not_configured'],

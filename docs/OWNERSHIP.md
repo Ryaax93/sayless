@@ -10,6 +10,7 @@
 | `studio/`, `ops/build-studio.mjs` | Claude | Application SAYLESS STUDIO (servie par le Worker `ops/`) ; remplace `public/store/admin.js` |
 | `tests/browser/`, `tests/backend/fixtures/`, `scripts/generate-secrets.mjs`, `scripts/restore-backup.mjs`, `scripts/test-env.mjs`, `docs/CLOUDFLARE-TEST.md` | Claude | Recette navigateur de STUDIO, Wrangler simulé pour les tests, secrets générés chez le fondateur, exercice de restauration, assistant et procédure de l’environnement de test Cloudflare |
 | `docs/WEBAUTHN-BIBLIOTHEQUE.md` | Claude et Work | Proposition commune : bibliothèque WebAuthn éprouvée pour STUDIO |
+| `docs/BOXTAL.md`, `tests/backend/boxtal-sim.mjs` | Claude | Expéditions Boxtal (Sandbox) : backend, STUDIO, procédure ; la carte de la boutique reste à Work (proposition, section 7) |
 | `docs/DEPENDANCES.md` | Claude et Work | Analyse de l’audit npm et proposition de répartition des dépendances |
 | Ancien `public/store/admin.js` | Retiré après accord | STUDIO reste la seule administration |
 | `tests/inventory.test.mjs` | Claude | Tests historiques à réutiliser et compléter sur D1/Stripe réels de test |

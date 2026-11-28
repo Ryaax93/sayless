@@ -51,8 +51,9 @@ test('T03 /health pour une surveillance externe : tâche planifiée jamais lanc�
   b.clock.t = at('2027-01-15T10:06:00Z');
   assert.equal((await health()).scheduler, 'never');
   await runScheduled(b.env, { deps: b.deps });
-  // Seulement des états publics : base, tâche, environnement, paiements ouverts ou non, mode Stripe.
-  assert.deepEqual(await health(), { ok: true, database: 'ok', scheduler: 'ok', environment: 'test', payments: 'open', stripe: 'test' });
+  // Seulement des états publics : base, tâche, environnement, paiements ouverts ou non, mode Stripe,
+  // expéditions (Boxtal Sandbox actif ou non, 28 novembre).
+  assert.deepEqual(await health(), { ok: true, database: 'ok', scheduler: 'ok', environment: 'test', payments: 'open', stripe: 'test', shipping: 'off' });
   b.clock.t += 600;
   assert.equal((await health()).scheduler, 'late');
 });

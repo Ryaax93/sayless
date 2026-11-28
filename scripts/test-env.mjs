@@ -4,7 +4,8 @@
 //
 //   node scripts/test-env.mjs               installe ou met à jour l'environnement de test
 //   node scripts/test-env.mjs etat          adresse de STUDIO et contrôle de santé
-//   node scripts/test-env.mjs secret NOM    saisit un secret (Discord, Resend, Stripe test) sans l'afficher
+//   node scripts/test-env.mjs secret NOM    saisit un secret (Discord, Resend, Stripe test, Boxtal Sandbox) sans l'afficher
+//   node scripts/test-env.mjs boxtal-webhook   crée sur ce PC le secret du webhook Boxtal et l'envoie, sans l'afficher
 //   node scripts/test-env.mjs reglage NOM valeur    règle une valeur non secrète (EMAIL_FROM, EMAIL_REPLY_TO)
 //   node scripts/test-env.mjs compte ID     choisit le compte Cloudflare s'il y en a plusieurs
 //   node scripts/test-env.mjs diagnostic    état des notifications, en lecture seule (codes et nombres)
@@ -15,7 +16,8 @@
 // directement à Cloudflare ; aucun n'est affiché. Chaque étape est vérifiée avant la suivante.
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +36,9 @@ const NAMESPACE = 'sayless-test-backups';
 // Discord : webhook unique (DISCORD_WEBHOOK_URL) et/ou un webhook par salon (docs/DISCORD.md).
 const DISCORD_SALONS = ['COMMANDES', 'EXPEDITIONS', 'RETOURS', 'STOCK', 'FINANCES', 'RAPPORT', 'ALERTES', 'SECURITE', 'SITE', 'SAUVEGARDES'];
 const SECRET_NAMES = ['DISCORD_WEBHOOK_URL', ...DISCORD_SALONS.map((s) => `DISCORD_WEBHOOK_${s}`),
-  'RESEND_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'TURNSTILE_SECRET'];
+  'RESEND_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'TURNSTILE_SECRET',
+  // Boxtal : clés de l'application API v3 du compte SANDBOX uniquement (le code n'appelle que boxtal.build).
+  'BOXTAL_SANDBOX_ACCESS_KEY', 'BOXTAL_SANDBOX_SECRET_KEY'];
 // WEBAUTHN_ENGINE : « simplewebauthn » ajoute la vérification Face ID par la bibliothèque, SEULEMENT
 // après la validation du fondateur ; « sayless » revient à la vérification seule de SAYLESS.
 const SETTING_NAMES = ['EMAIL_FROM', 'EMAIL_REPLY_TO', 'WEBAUTHN_ENGINE'];
@@ -318,6 +322,7 @@ async function main() {
     say(`Colle la valeur de ${name} quand Wrangler la demande : elle ne s’affiche pas et part directement chez Cloudflare.`);
     if (name.startsWith('STRIPE_')) say('Mode TEST uniquement (clé sk_test_ ou rk_test_) : une clé réelle est refusée par l’environnement de test.');
     if (name.startsWith('DISCORD_')) say('Adresse complète du webhook (https://discord.com/api/webhooks/…). Une adresse d’un autre site est ignorée par le serveur.');
+    if (name.startsWith('BOXTAL_')) say('Clé de l’application API v3 du compte Boxtal SANDBOX (environnement de test), jamais une clé de production : le serveur n’appelle que le Sandbox.');
     const r = wrangler(['secret', 'put', name, '-c', CONFIG], { interactive: true });
     if (r.code !== 0) stop('Secret non enregistré.');
     return say(`${name} enregistré. Contrôle : node scripts/test-env.mjs etat`);
@@ -334,8 +339,27 @@ async function main() {
     if (r.code !== 0) stop('Mise en ligne refusée :', tail(r));
     return say(`${name} réglé et mis en ligne.`);
   }
+  // Secret du webhook Boxtal : 32 octets aléatoires créés sur ce PC, gardés dans le dossier des secrets
+  // (le même à chaque relance, pour que les abonnements déjà créés restent valables), envoyés au Worker
+  // par l'entrée standard de Wrangler. Jamais affiché ; à aucun moment dans une commande ou un fichier du projet.
+  if (command === 'boxtal-webhook') {
+    await confirm('Le secret du webhook Boxtal sera créé sur cet ordinateur (s’il n’existe pas) et envoyé au Worker de TEST, sans être affiché.');
+    const file = join(SECRETS, 'boxtal-webhook-secret.txt');
+    let secret = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+    if (!/^[0-9a-f]{64}$/.test(secret)) {
+      secret = randomBytes(32).toString('hex');
+      mkdirSync(SECRETS, { recursive: true });
+      writeFileSync(file, `${secret}\n`, { mode: 0o600 });
+    }
+    const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', FORCE_COLOR: '0', NO_COLOR: '1' };
+    if (state.account_id) env.CLOUDFLARE_ACCOUNT_ID = state.account_id;
+    const run = spawnSync(process.execPath, [WRANGLER, 'secret', 'put', 'BOXTAL_WEBHOOK_SECRET', '-c', CONFIG], { cwd: ROOT, env, input: `${secret}\n`,
+      encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    if (run.status !== 0) stop('Secret du webhook non enregistré :', `${run.stderr ?? ''}\n${run.stdout ?? ''}`.trim().split('\n').filter((l) => !l.includes(secret)).slice(-6).join('\n'));
+    return say('BOXTAL_WEBHOOK_SECRET enregistré (valeur non affichée). Ensuite, dans STUDIO : Plus › Expéditions › Suivi automatique › Activer.');
+  }
   if (command === 'diagnostic') return diagnostic();
-  stop('Commandes : (aucune), etat, diagnostic, secret NOM, reglage NOM valeur, compte ID');
+  stop('Commandes : (aucune), etat, diagnostic, secret NOM, boxtal-webhook, reglage NOM valeur, compte ID');
 }
 
 // Diagnostic des notifications, en lecture seule (SELECT uniquement) : envois en échec par canal et
