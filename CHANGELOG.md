@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 2026-11-28 — Work : contre-audit Apple Push c8e9a33
+
+- Retrait de Topic vérifié sur le chemin commun manuel/automatique et les réessais ; en-têtes restants, VAPID et chiffrement contrôlés indépendamment. Aucun ancien fichier de test modifié.
+- P3-R1a et P3-R1b réussis avec leurs assertions d'origine ; 306 tests existants, 3 nouveaux contrôles et 13 vérifications commerciales réussis. Cas supplémentaires : onze requêtes déchiffrées, concurrence au dernier lot automatique, dix appareils et deux canaux refusés sans cascade.
+- Compilations réussies, audits npm complet/hors dev 0/0 ; six jobs CI Linux/Windows vérifiés. Migrations, sauvegardes, configuration de ressources, clés et dépendances inchangées.
+- Verdict GO pour mise à jour Cloudflare TEST ; aucune anomalie bloquante détectée dans ce périmètre. Réception iPhone et CPU hébergé restent à mesurer ; hypothèse du décodage Topic à distinguer d'une règle Apple prouvée.
+- Rapport : `docs/CONTRE-AUDIT-APPLE-PUSH-WORK.md`. Livraison de tests et documentation uniquement ; aucun déploiement, fusion, changement main/v2 ou production.
+
 ## 2026-11-28 — Claude : en-tête Topic refusé par Apple, P3-R1a et P3-R1b
 
 Recette réelle du fondateur sur `d05cf65` (TEST déployé, migrations appliquées) : « Envoyer un essai », le 28 novembre à 17 h 28, refusé par Apple avec **400 BadWebPushTopic**. Troisième contre-audit de Work (`402b1ff`) : GO pour la recette TEST, réserve P3-R1. Détail : `docs/NOTIFICATIONS-PUSH.md`, sections 5 et 6 ; `docs/AUDIT-V2-CLAUDE.md`, section 17.

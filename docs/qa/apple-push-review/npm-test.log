@@ -1,0 +1,347 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test
+> npm run test:frontend && npm run test:inventory && npm run test:backend && npm run test:integration
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:frontend
+> node --test tests/api-client.test.mjs tests/stock-display.test.mjs tests/portable.test.mjs tests/checkout-flow.test.mjs tests/checkout-return.test.mjs tests/customer-service.test.mjs tests/test-config.test.mjs tests/terms.test.mjs tests/pages-config.test.mjs && node tests/commerce.test.cjs
+
+✔ only verified complete fresh inventory supplies a quantity (3.417105ms)
+✔ holds, a true sold out, missing stock and partial outages stay distinct (0.561626ms)
+✔ duplicate and inconsistent variants are rejected (0.261288ms)
+✔ network failure becomes an unavailable error without a fallback quantity (1.602555ms)
+✔ checkout cannot run by default and never calls the network (0.96138ms)
+✔ checkout blocks unverified stock, missing relay and stale quotes (0.963233ms)
+✔ checkout sends identifiers and quantities, not browser prices; duplicate retries reuse the caller key (1.350129ms)
+✔ unexpected checkout redirect destinations are refused (0.709095ms)
+✔ order lookup keeps email out of URLs (0.61154ms)
+✔ v1.2 total_available est le total, orderable n’est jamais additionné comme inventaire (0.44411ms)
+✔ v1.2 alias available ignoré, mode pause distinct et plafond de commande respecté (2.27134ms)
+✔ Retry-After et détails serveur préservés ; statut demandé par POST sans données personnelles dans l’URL (1.448685ms)
+✔ une reprise avec clé existante n’exige ni nouveau jeton ni stock libre, le serveur vérifie la tentative (0.663397ms)
+✔ devis serveur intégral, aucune coordonnée personnelle, acceptation explicite avant paiement (6.080217ms)
+✔ double clic : une seule mutation et une clé unique (10.259266ms)
+✔ réponse perdue : reprise explicite, même clé, même devis et aucun nouveau Turnstile (1.034308ms)
+✔ rechargement après coupure : tentative retrouvée sans jeton anti-abus ni coordonnées stockées (1.350359ms)
+✔ devis expiré avant toute tentative : aucun checkout, nouveau devis et CGV requis (0.707102ms)
+✔ reprise expirée côté backend : conserve la tentative incertaine, ne crée pas une deuxième réservation (0.708264ms)
+✔ devis modifié ou montant incohérent refusé avant affichage comme payable (0.545722ms)
+✔ pause, rupture et réservation empêchent un nouveau checkout (1.549525ms)
+✔ Retry-After respecté ; une tentative en cours conserve sa clé (1.510337ms)
+✔ CGV obsolètes : nouvelle acceptation et nouveau devis obligatoires (0.561836ms)
+✔ France métropolitaine : Corse, outre-mer et Monaco refusés ; CP obligatoire (0.69913ms)
+✔ une pièce maximum même si un ancien panier contient plusieurs tailles (0.354247ms)
+✔ arrêt lecture stock : écran caché, hors achat, 10 minutes inactif et Retry-After (0.294268ms)
+✔ retour Stripe : seule une réponse serveur explicite paid confirme la commande (0.314918ms)
+✔ une reprise qui réclame une nouvelle vérification conserve sa clé et utilise un jeton neuf (0.69253ms)
+✔ v1.3 : tentative payée, à vérifier ou en traitement conservée ; jamais transformée en nouvel achat (2.152173ms)
+✔ v1.3 : seules une expiration ou un échec explicites autorisent un nouveau devis (0.959878ms)
+✔ v1.3 : réponse de clôture incomplète conserve la tentative par prudence (0.425904ms)
+✔ v1.3 : reprise après onze minutes avec la même clé et les CGV initiales, même si les CGV changent (2.088077ms)
+✔ v1.3 : les anciennes tentatives v1.2 restent récupérables sans devenir de nouveaux devis (0.52423ms)
+✔ v1.3 : devis sans version des CGV ou relais incomplet refusé (0.487976ms)
+✔ le retour annulé nettoie l’adresse et ne déclenche ni vérification payante ni libération (6.742283ms)
+✔ la page de retour exige les deux identifiants et présente une confirmation en attente (5.700211ms)
+✔ une confirmation payée vide uniquement le panier de la tentative correspondante (4.655147ms)
+✔ le polling de retour reste borné et ne lit pas le statut quand la page est masquée (4.999439ms)
+✔ suivi : jeton unique dans le fragment, jamais dans les paramètres de requête (2.00237ms)
+✔ suivi : jeton transmis uniquement dans Authorization, réponse sans données personnelles validée (3.166311ms)
+✔ demandes : double clic partagé et aucune reprise aveugle après résultat réseau incertain (1.032947ms)
+✔ demandes : Retry-After bloque les renvois et refus de configuration sans faux succès (0.561195ms)
+✔ demandes : référence et date exigées ; un booléen accepted ne prouve pas l’enregistrement (1.459973ms)
+✔ relais : adresse complète, cohérence du code postal et zone vérifiées (0.6119ms)
+✔ demandes : une autre demande ne reçoit pas l’accusé d’un formulaire déjà en cours (0.437521ms)
+✔ suivi : champs hérités inconnus explicitement null, sans taille ni livraison inventée (0.289771ms)
+✔ Pages TEST : configuration limitée à la base de test, sans recopier de secret ni de réglage libre (248.488903ms)
+✔ Pages TEST : état incomplet ou origine de production refusé (1.052115ms)
+✔ a standalone Node process serves the storefront and refuses every API without external services (174.467689ms)
+✔ the catalogue contains approved product facts and no invented stock or measurements (3.489272ms)
+✔ le code servi sépare STUDIO et ne propose qu’une sortie vers le paiement après le devis (4.080402ms)
+✔ a theoretical declaration is never presented as live available inventory (8.893614ms)
+✔ the ticker and product show one total, while a depleted size is blocked (3.133784ms)
+✔ network failure and stale inventory remove the quantity and block the purchase path (2.021438ms)
+✔ the sold-out presentation requires an explicit confirmed drop state (9.544873ms)
+✔ v1.4 : document exact, SHA-256 Web Crypto et requête sans cache sur la version du devis (21.713534ms)
+✔ v1.4 : refus du document invalide — texte (3.186251ms)
+✔ v1.4 : refus du document invalide — empreinte (1.131774ms)
+✔ v1.4 : refus du document invalide — version (0.822884ms)
+✔ v1.4 : refus du document invalide — format (0.453515ms)
+✔ v1.4 : refus du document invalide — vide (0.448908ms)
+✔ v1.4 : refus du document invalide — trop_long (1.80139ms)
+✔ v1.4 : refus du document invalide — date (0.531201ms)
+✔ v1.4 : refus du document invalide — etat (0.627283ms)
+✔ v1.4 : empreinte cohérente avec le document mais différente du devis refusée (4.592604ms)
+✔ v1.4 : aucune URL externe, relative détournée ou autre version n’est téléchargée (0.486935ms)
+✔ v1.4 : Web Crypto absent bloque proprement le consentement (0.435167ms)
+✔ v1.4 : CGV indisponibles, changées ou consentement retiré avant réservation bloquent le paiement (5.498442ms)
+✔ v1.4 : version et empreinte transmises, double clic partagé et reprise sans relire les nouvelles CGV (3.161064ms)
+✔ v1.4 : résultat CGV tardif après changement de livraison ignoré (2.39184ms)
+✔ v1.4 : un nouveau devis sans empreinte est refusé ; une tentative ancienne conserve sa forme originale (2.313793ms)
+✔ v1.4 : page CGV rend le texte brut sans injection, même pour une archive ancienne (3.016969ms)
+✔ configuration de recette : origine séparée obligatoire et paiements fermés par défaut (2.49331ms)
+✔ configuration de recette : aucun secret recopié et activation impossible sur une autre origine (1.682344ms)
+ℹ tests 74
+ℹ suites 0
+ℹ pass 74
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 457.953036
+13 vérifications commerciales réussies (estimations non payables).
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:inventory
+> node --test tests/inventory.test.mjs
+
+✔ inventory remains unallocated until an exact 26-piece breakdown is confirmed (3895.214599ms)
+✔ 20 concurrent buyers cannot reserve more than three units (897.30396ms)
+✔ a multi-variant reservation rolls back entirely if one line is unavailable (121.074241ms)
+✔ concurrent duplicate checkout requests reserve once and reject changed payloads (375.29363ms)
+✔ signed notifications are verified using the raw body, tolerance and v1 signatures (37.84771ms)
+✔ duplicate and reordered payment notifications never double-count stock (544.97012ms)
+✔ wrong amount, currency or line items cannot confirm an order (186.903353ms)
+✔ abandoned and failed sessions release once; delayed payments remain reserved (401.249641ms)
+✔ an uncertain Stripe response holds stock; retry uses the same order and provider key (195.464907ms)
+✔ a database response lost after commit does not reserve a second time (149.211247ms)
+✔ a network-failed webhook remains retryable and only records the verified provider result (185.930786ms)
+✔ cancelling checks provider state again to handle a concurrent payment (200.42585ms)
+✔ refunds do not restock; a checked return is explicit, bounded and idempotent (343.769089ms)
+✔ admin adjustments preserve holds and use compare-and-swap against concurrent edits (190.494752ms)
+✔ admin access is server-authorized, claim is owner-only, and cross-site writes are rejected (125.650182ms)
+✔ live payments and unverified quantities fail closed (29.779077ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8399.689476
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:backend
+> node --test tests/backend/scenarios.test.mjs tests/backend/parity.test.mjs tests/backend/decisions.test.mjs tests/backend/studio.test.mjs tests/backend/corrections.test.mjs tests/backend/studio-screens.test.mjs tests/backend/webauthn.test.mjs tests/backend/webauthn-bibliotheque.test.mjs tests/backend/automations.test.mjs tests/backend/notifications-push.test.mjs tests/backend/push-coordination.test.mjs
+
+✔ T01 rapport quotidien : 10 h à Paris en hiver (9 h UTC) et en été (8 h UTC), une seule fois par jour, sans donnée personnelle (5797.730065ms)
+✔ T02 tâche de chaque minute : minute 5 = sauvegarde seule (limites de l’offre gratuite) ; sinon balayage, envois et battement (1041.291604ms)
+✔ T03 /health pour une surveillance externe : tâche planifiée jamais lancée, à jour, puis en retard ; aucune donnée sensible (722.184095ms)
+✔ T04 assistant de l’environnement de test : étapes vérifiées, reprise après l’adresse workers.dev, secrets envoyés une fois et jamais affichés (7968.02867ms)
+✔ T05 assistant de TEST : jamais de succès annoncé si le contrôle final échoue ; accord explicite ; reprise après coupure ; Worker non isolé refusé (5285.519555ms)
+✔ T06 Discord par salon : routage côté serveur, webhook unique en secours, Retry-After respecté, salon en panne isolé, aucune donnée client (5605.02606ms)
+✔ R01 lien 1.0 : lien et prix reconnus, instant réel du règlement, deux côtés de l’inventaire, cas ambigus soumis au fondateur (7822.027023ms)
+✔ R02 lien 1.0 : inventaire non confirmé = historique sans effet ; lien non enregistré dans STUDIO = tout à vérifier (829.297151ms)
+✔ R03 reprise : tentative retrouvée par sa clé après l’expiration du devis ; même session et même réservation ; nouvel achat = devis valide (1448.114787ms)
+✔ R04 reprise d’une tentative jamais reçue par Stripe, plus de 30 s après : tentative close sans fausse alerte, pièce rendue (948.289587ms)
+✔ R05 sauvegardes pendant des ventes simultanées : chaque image est cohérente et restaurable ; une lecture table par table serait détectée (20483.641302ms)
+✔ R06 copie défectueuse ou image incohérente : jamais comptée, aucune rotation, copies précédentes intactes (2290.291311ms)
+✔ R07 ouverture : inventaire de TOUT le produit, CGV publiées et versionnées, chiffrement des coordonnées obligatoire (1291.758532ms)
+✔ R08 coordonnées : liées à leur commande ; clé retirée après le paiement = commande à vérifier, aucune étiquette (1938.351408ms)
+✔ R09 destination : recherche de relais et devis appliquent les mêmes refus ; relais choisi figé dans la commande (871.553936ms)
+✔ R10 balayage : session incertaine retrouvée pendant la réservation et gardée ; refus explicite de Stripe = pièce rendue (860.518619ms)
+✔ R11 V13-B1 confirmation : intention écrite avec la vente ; panne de file réparée par la tâche planifiée, jamais perdue ni doublée (1564.518399ms)
+✔ R12 V13-B1 webhooks simultanés et adresses : une confirmation, aucune adresse en clair ; sans envoi configuré au paiement, aucune confirmation tardive (3964.75787ms)
+✔ R13 V13-B1 accusé des demandes : demande et intention dans la même transaction ; panne de file réparée, référence renvoyée (617.092645ms)
+✔ R14 V13-B1 intention bloquée : alerte critique au 5e essai, essais espacés ; commande remboursée entre-temps = rien envoyé (939.272323ms)
+✔ R15 V13-B2 CGV : devis et réservation exigent le document archivé ; publication concurrente refusée par la base ; reprise préservée (1253.008235ms)
+✔ R16 V13-C1 texte des CGV : route publique en lecture seule, document exact et empreinte ; empreinte vérifiée au paiement ; texte altéré jamais servi (721.604592ms)
+[R17] arriéré traité en 12 minutes
+✔ R17 offre gratuite : tâche planifiée sous 50 requêtes D1 et 50 appels externes par minute, même après l’ouverture d’un drop ; rien perdu ni doublé (12224.803227ms)
+✔ R18 offre gratuite : webhook de la dernière pièce (fin du drop) sous 50 requêtes ; pire coût par unité dans les marges du budget (4538.997214ms)
+✔ R19 V14-R1 : réponse perdue, reprise dans les 23 h sans doublon ; au-delà, « à vérifier » et alerte, jamais de second envoi automatique (4069.717595ms)
+✔ R20 V14-R1 : refus net de Resend = échec ordinaire ; panne de Resend = essais poursuivis dans la fenêtre ; essais bornés (2313.869748ms)
+✔ R21 V14-R1 : sauvegarde restaurée et lignes d’avant la migration datées prudemment (2234.537048ms)
+✔ R22 API v1.5 : sans empreinte ou avec une fausse, aucune réservation ; tentative v1.4 sans empreinte toujours reprise ; même clé, autre contenu refusé (582.333197ms)
+✔ D01 zones : métropole acceptée ; Corse, outre-mer, Monaco et relais corse refusés avant paiement (5973.888309ms)
+✔ D02 livraison et point relais choisis sur SAYLESS ; Stripe n’affiche qu’une option, au montant exact du récapitulatif (1131.346525ms)
+✔ D03 adresse saisie sur Stripe hors zone : commande « à vérifier », alerte, pas d’étiquette ni de remboursement automatique (1173.608351ms)
+✔ D04 stock public minimisé : états et quantité commandable seulement, total du drop exact, sécurité inchangée (986.470118ms)
+✔ D05 conservation : archivage à 90 jours, suppression à 913 jours, noms gardés pour la comptabilité, coupée par défaut (2126.019228ms)
+✔ D06 sauvegarde chiffrée : illisible sans la clé privée, inaltérable, rotation, restauration complète (10936.289124ms)
+✔ N01 iPhone refusé par Apple, Discord en marche : une seule alerte, aucune boucle, au plus un rappel par jour (24428.578905ms)
+✔ N02 Discord ET iPhone en panne en même temps : une alerte par canal, aucune alerte sur une alerte, nombre d’essais borné (12248.688914ms)
+✔ N03 aucun appareil abonné : rien en file pour l’iPhone, aucune alerte ; abonnement expiré = ligne close et une seule notice (1603.227245ms)
+✔ N04 diagnostic Apple : refus, attente, panne passagère, autre clé ; codes sans adresse, clé ni donnée personnelle (888.435691ms)
+✔ N05 jeton VAPID conforme à Apple : réutilisé au moins une heure, valable moins d’un jour, en-têtes valides (867.455511ms)
+✔ N06 essai manuel depuis STUDIO : réponse d’Apple expliquée, accepté ≠ reçu, réception confirmée par l’iPhone, aucun secret, fréquence limitée (3244.400238ms)
+✔ N07 clôture des envois échoués : Face ID, historique conservé, e-mails clients jamais touchés, plus aucun essai (1642.962089ms)
+✔ N08 migrations 0009, 0010 et 0011 sur une base en pleine boucle : rien de perdu, et plus aucune alerte en chaîne après la mise à jour (798.12617ms)
+✔ N09 canal rétabli : alerte résolue au premier envoi accepté ; nouvelle panne plus tard = nouvelle alerte (920.208187ms)
+✔ N10 tâche planifiée réelle : panne iPhone avec 40 messages en attente, budget de l’offre gratuite tenu, file vidée, une alerte (5334.262394ms)
+✔ N11 jeton VAPID partagé par D1 entre deux isolates workerd : même jeton à froid, en parallèle, de part et d’autre d’une heure pile, horloges décalées ; une seule rotation ; aucun jeton sans base (838.575738ms)
+✔ N12 signature native Web Crypto : aucune arithmétique sur une clé secrète dans le code ; quarante jetons de clés différentes vérifiés par OpenSSL (1296.222111ms)
+✔ N13 clôture pendant un envoi : succès tardif noté sans rouvrir ni rétablir le canal ; Worker abandonné jamais relancé ; clôture et journal ensemble (797.461302ms)
+✔ N14 « Activer » côté serveur : un abonnement déclaré expiré n’est jamais réactivé ; l’ancien abonnement remplacé est gardé (657.986626ms)
+✔ N15 Discord par destination : webhook unique partagé = un incident, jamais alerté par lui-même ; deux salons de santé différente ; Santé nomme le salon en panne (1913.041192ms)
+✔ N16 service worker de l’iPhone : réception confirmée après l’affichage, seulement pour un essai, avec la session STUDIO ; jamais d’échec d’affichage (34.125622ms)
+✔ W01 stock invendable tant que l’inventaire physique n’est pas confirmé ; aucun total imposé (26 reste théorique) (4960.357013ms)
+✔ W02 20 acheteurs simultanés ne réservent jamais plus de 3 pièces (5947.028362ms)
+✔ W03 panier de plusieurs tailles : tout est annulé si une ligne n’est plus disponible (1351.566133ms)
+✔ W04 doublons simultanés : une seule réservation ; contenu modifié avec la même clé refusé (1571.616961ms)
+✔ W05 signature : corps brut, tolérance, plusieurs signatures v1 (une seule valide suffit) (1257.418611ms)
+✔ W07 montant, devise ou lignes inattendus : la commande passe « à vérifier », aucune pièce attribuée (995.33951ms)
+✔ W09 réponse Stripe incertaine : la reprise avec la même clé retrouve la même session (944.751079ms)
+✔ W10 réponse de la base perdue après validation : la reprise ne réserve pas une seconde fois (816.354263ms)
+✔ W11 webhook avec Stripe injoignable : 500, rien d’enregistré, puis traité au renvoi (887.302197ms)
+✔ W13 retour borné : impossible de remettre en stock plus que la quantité vendue (1109.18263ms)
+✔ W14 ajustements : jamais sous les réservations ; deux écrans simultanés = un seul gagne (799.066256ms)
+✔ W15 écritures publiques : autre origine, sans origine, mauvais type ou corps trop gros refusés (387.174602ms)
+✔ W16 paiements réels et quantités non vérifiées : tout reste fermé par défaut (1272.022151ms)
+✔ C01 le lecteur de stock de la boutique accepte la réponse du serveur (disponible, réservé, SOLD OUT, inconnu) (1670.995505ms)
+✔ C02 parcours complet avec le vrai client : devis serveur, checkout idempotent, redirection Stripe (910.250462ms)
+✔ C03 catalogue : la base (prix, tailles, livraison) correspond à data/products.json (472.517182ms)
+✔ C04 suivi, recherche de commande et demandes : refus explicite tant que non raccordés (jamais de faux succès) (635.046968ms)
+✔ N17 jeton VAPID et base injoignable : aucun appel à Apple, appareil intact, message réessayé puis remis ; réponse perdue après validation : jeton enregistré réutilisé ; sans base : aucun jeton (5313.873446ms)
+✔ N18 jeton VAPID : réutilisé six heures depuis l’émission (et non selon l’heure civile), relu par une instance en retard d’horloge, renouvelé une fois ; nouvelle configuration = nouveau jeton ; jamais dans une sauvegarde (1650.832797ms)
+✔ N19 Discord : webhook partagé encore utilisé jamais retiré ; panne réelle toujours visible ; ancien webhook retiré avec son historique ; de nouveau actif s’il revient (1805.490953ms)
+✔ N20 Santé du site après remplacement d’un webhook : ancien salon retiré dès l’affichage, sans attendre un nouvel envoi ; aucune adresse affichée (1823.879487ms)
+✔ N21 inscription : deux inscriptions simultanées admises chacune, une seule ligne ; abonnement expiré refusé sans retirer l’ancien ; journal fidèle (1319.82687ms)
+✔ N22 essais dans la même seconde, depuis deux clients STUDIO, dans les deux ordres : seul le dernier essai fait l’état de l’appareil ; réponse tardive notée, montrée comme dépassée (2373.603689ms)
+✔ N23 envoi automatique et essai manuel simultanés : la réponse tardive de l’envoi automatique ne rétablit ni l’appareil ni le canal ; message noté remis (1919.212141ms)
+[N24] message push, jeton créé, deux appareils : 9 requêtes D1 (prévu 15, limite 50 par invocation)
+✔ N24 offre gratuite : un message push (jeton créé, deux appareils) tient dans son coût prévu (740.645547ms)
+✔ N25 migration 0011 sur une base peuplée : lignes existantes identiques, nouvelles colonnes vides ; interrompue, rien d’ajouté (1053.517143ms)
+✔ N26 vrai Wrangler local : base 0010 peuplée, 0011 appliquée, onze migrations, seconde application sans effet (30456.142333ms)
+✔ N27 Apple strict simulé : essai manuel et trente types de notification automatique partent sans Topic et sont acceptés ; l’ancien Topic « push_test » serait refusé (3939.883889ms)
+✔ N28 deux appareils : une remise encore à jour rétablit le canal ; une remise dépassée par un essai refusé ne le rétablit pas ; message toujours noté remis (982.208427ms)
+✔ N29 deux essais manuels : un ancien succès arrivé après un refus plus récent ne rétablit pas le canal ; dans l’ordre inverse, le succès récent le rétablit (1276.541647ms)
+✔ N30 aucun incident créé pour une panne déjà finie : un essai accepté entre l’échec et l’écriture de l’incident l’empêche ; message toujours noté échoué (842.952587ms)
+✔ t01 dernière pièce : 200 clients simultanés, une seule réservation (47634.350344ms)
+✔ t02 volume et doublons : 300 clients pour 26 pièces, chaque webhook reçu 5 fois (54995.82989ms)
+✔ t03 abandon : session fermée chez Stripe avant libération, pièce rendue une fois puis revendue (755.96205ms)
+✔ t04 Stripe injoignable au balayage : pièce gardée, puis rendue au retour de Stripe (363.435156ms)
+✔ t05 payé pendant le balayage : le balayage vend au lieu de libérer, une seule commande (675.933471ms)
+✔ t06 paiement différé : gardé en attente, accepté = vendu, refusé = rendu une fois (710.227506ms)
+✔ t07 événements dans le désordre : une vente, une pièce rendue, rien en double (1108.653613ms)
+✔ t08 paiement tardif sans stock : commande à traiter + alerte, jamais décomptée au renvoi (828.342158ms)
+✔ t09 signatures : modifiée, trop ancienne, mauvais secret refusées sans rien écrire (540.446024ms)
+✔ t10 base indisponible ou boutique en pause : vente refusée, aucune session de paiement (293.041842ms)
+✔ t11 Stripe indisponible à la création : pièce gardée, session retrouvée pour la reprise, revendue à l’expiration (551.264696ms)
+✔ t12 base en panne pendant le webhook : 500, puis traité une seule fois (509.290366ms)
+✔ t13 étiquettes : 30 clics = 1 achat ; réponse perdue = récupérée ; commande remboursée = refus (1300.744167ms)
+✔ t14 remboursement et retour : stock inchangé ; contrôle OK ×10 = +1 une fois ; contrôle KO = rien (1053.312464ms)
+✔ t15 journaux non modifiables : modification ou suppression refusées par la base (259.021291ms)
+✔ t16 transitions interdites : une pièce vendue ne peut pas revenir en stock par erreur (428.306301ms)
+✔ t17 produit en brouillon : invisible et impossible à acheter (241.851808ms)
+✔ t18 anti-abus : 2 réservations par client, 6e tentative en 10 min bloquée, autre client libre (931.224045ms)
+✔ t19 alertes sans doublon : 12 ventes, webhooks reçus 3 fois (3490.079975ms)
+✔ t20 Discord : aucune donnée personnelle ; panne = renvoi unique ; 5 échecs = une alerte de panne, jamais par Discord (675.008185ms)
+✔ t21 ancien lien 1.0 : vente décomptée une fois ; sans stock = alerte ; renvois sans doublon (526.292909ms)
+✔ t22 sauvegarde et restauration : base séparée, mêmes chiffres, protections actives (2806.321378ms)
+✔ t23 piège OR IGNORE : écriture normale refusée ; OR IGNORE sauterait le contrôle — interdit dans le code (425.263968ms)
+✔ t24 import des ventes passées : historique sans effet avant l’inventaire, décompte unique après (606.363836ms)
+✔ t25 dernière pièce réservée : « réservée temporairement », jamais SOLD OUT ; SOLD OUT après la vente (669.665039ms)
+✔ t26 réponse Stripe perdue : pièce gardée, session retrouvée par sa clé et gardée pour la reprise, fermée à l’échéance, aucune 2e session (378.184959ms)
+✔ t27 point relais : « disponible » distinct de « retiré », relance unique après 7 jours (631.492599ms)
+✔ t29 livre des recettes et données personnelles : export au centime, formule neutralisée, purge sans toucher à la compta (963.98852ms)
+✔ U01 aujourd’hui : bande des pièces réelle, déclarations du fondateur, ventes 1.0 synchronisées, liste « à faire » calculée (8147.424124ms)
+✔ U02 commandes : filtres, détail réel, coordonnées sous Face ID, préparation, expédition, décision sur une commande à vérifier (5311.428719ms)
+✔ U03 remboursement et retour : décision du fondateur, idempotent, jamais de remise en stock sans contrôle physique (3654.447943ms)
+✔ U04 finances et exports : chiffres de la base, frais réels, investissement déclaré, exports journalisés (2570.910784ms)
+✔ U05 réglages : ouverture refusée tant qu’un prérequis manque, CGV publiées, seuil, codes régénérés, appareils (3052.485943ms)
+✔ U06 notifications, santé et historique : centre de notifications, canaux réels, contrôles, journal non modifiable (2939.932936ms)
+✔ U07 iPhone : abonnement validé, message chiffré (RFC 8291) déchiffrable par l’appareil, signature VAPID, appareil expiré gardé mais plus utilisé (1237.176583ms)
+✔ U08 demandes et suivi : accusé de réception par e-mail après enregistrement, lien de suivi sans énumération, e-mails de commande (3063.92101ms)
+✔ U09 sauvegardes dans STUDIO : liste des copies vérifiées, téléchargement sous Face ID et journalisé, copie relisible par la seule clé privée (3773.601723ms)
+✔ U10 V13-B1 e-mail d’expédition : intention écrite avec l’événement « expédiée » ; panne de file réparée, une seule fois ; santé du site en alerte entre-temps (2527.244023ms)
+✔ U11 ventes 1.0 relues par lots : chaque appel de STUDIO sous 50 requêtes D1 et 50 appels externes, reprise exacte, rien compté deux fois (4790.449161ms)
+✔ U12 V14-R1 e-mail « à vérifier » : listé dans Santé sans donnée personnelle ; rapprochement confirmé par Face ID ; « Renvoyer » et « Il est parti » journalisés (3718.436351ms)
+✔ S01 inscription Face ID : code d’installation, passkey, 10 codes de secours affichés une fois, cookie sûr (2320.501735ms)
+✔ S02 connexion : refus si origine, domaine, Face ID, signature ou défi incorrects ; compteur qui recule = alerte (3734.530427ms)
+✔ S03 sessions : inactivité 12 h, durée 7 jours, déconnexion, tout fermer avec confirmation Face ID (2910.03297ms)
+✔ S04 code de secours : une fois, ferme tout, rouvre l’inscription 15 min, alerte ; mauvais codes limités (1831.769006ms)
+✔ S05 écritures STUDIO : origine étrangère ou en-tête manquant refusés ; lecture sans session = 401 (777.696018ms)
+✔ S06 inventaire guidé : confirmation Face ID, stock vérifié, écart avec 26, limite Stripe proposée, conflit détecté (1412.250832ms)
+✔ S07 récupération : sessions, défis et passkeys de l’ancienne génération invalidés atomiquement ; seule la nouvelle génération lit l’inventaire (1837.349938ms)
+✔ S08 récupération : page rechargée = nouveau défi pour le même appareil ; un second code invalide le premier appareil (1279.756898ms)
+✔ S09 codes tapés sur l’iPhone : casse, espaces, tirets et O/0, I/L/1 tolérés ; code d’installation trop court refusé (1756.492431ms)
+┌─────────┬───────────────────────────────────────────────────────┬───────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────┬────────┐
+│ (index) │ cas                                                   │ sayless                       │ bibliotheque                                                                      │ accord │
+├─────────┼───────────────────────────────────────────────────────┼───────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┼────────┤
+│ 0       │ 'ES256 inscription valide'                            │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+│ 1       │ 'ES256 inscription : autre origine'                   │ 'refuse (origin)'             │ 'refuse (Unexpected response origin "https://exemple.test", expected one of: ht)' │ 'oui'  │
+│ 2       │ 'ES256 inscription : autre domaine (RP ID)'           │ 'refuse (rp_id)'              │ 'refuse (Unexpected RP ID hash)'                                                  │ 'oui'  │
+│ 3       │ 'ES256 inscription : sans présence (UP)'              │ 'refuse (user_presence)'      │ 'refuse (User presence was required, but user was not present)'                   │ 'oui'  │
+│ 4       │ 'ES256 inscription : sans vérification (UV)'          │ 'refuse (user_verification)'  │ 'refuse (User verification was required, but user could not be verified)'         │ 'oui'  │
+│ 5       │ 'ES256 inscription : autre défi'                      │ 'refuse (challenge)'          │ 'refuse (Unexpected registration response challenge "AAAAAAAAAAAAAAAAAAAAAAAAAA)' │ 'oui'  │
+│ 6       │ 'ES256 inscription : mauvais type'                    │ 'refuse (type)'               │ 'refuse (Unexpected registration response type: webauthn.get)'                    │ 'oui'  │
+│ 7       │ 'ES256 inscription : crossOrigin true'                │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 8       │ 'ES256 inscription : topOrigin présent'               │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 9       │ 'ES256 inscription : BS sans BE'                      │ 'refuse (backup_state)'       │ 'refuse (Single-device credential indicated that it was backed up, which should)' │ 'oui'  │
+│ 10      │ 'ES256 inscription : format packed sans preuve'       │ 'refuse (attestation_format)' │ 'refuse (No attestation signature provided in attestation statement (Packed))'    │ 'oui'  │
+│ 11      │ 'ES256 inscription : id différent de rawId'           │ 'refuse (credential_id)'      │ 'refuse (Credential ID was not base64url-encoded)'                                │ 'oui'  │
+│ 12      │ 'ES256 inscription : octets en trop'                  │ 'refuse (credential)'         │ 'refuse (Leftover bytes detected while parsing authenticator data)'               │ 'oui'  │
+│ 13      │ 'ES256 connexion valide (clé JWK convertie en COSE)'  │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+│ 14      │ 'ES256 connexion : signature altérée'                 │ 'refuse (signature)'          │ 'refuse'                                                                          │ 'oui'  │
+│ 15      │ 'ES256 connexion : autre origine'                     │ 'refuse (origin)'             │ 'refuse (Unexpected response origin "https://exemple.test", expected one of: ht)' │ 'oui'  │
+│ 16      │ 'ES256 connexion : autre domaine (RP ID)'             │ 'refuse (rp_id)'              │ 'refuse (Unexpected RP ID hash)'                                                  │ 'oui'  │
+│ 17      │ 'ES256 connexion : sans présence (UP)'                │ 'refuse (user_presence)'      │ 'refuse (User not present during authentication)'                                 │ 'oui'  │
+│ 18      │ 'ES256 connexion : sans vérification (UV)'            │ 'refuse (user_verification)'  │ 'refuse (User verification required, but user could not be verified)'             │ 'oui'  │
+│ 19      │ 'ES256 connexion : mauvais type'                      │ 'refuse (type)'               │ 'refuse (Unexpected authentication response type: webauthn.create)'               │ 'oui'  │
+│ 20      │ 'ES256 connexion : crossOrigin true'                  │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 21      │ 'ES256 connexion : compteur qui recule'               │ 'refuse'                      │ 'refuse (Response counter value 5 was lower than expected 5)'                     │ 'oui'  │
+│ 22      │ 'ES256 connexion : passkey synchronisée (0/0, BE+BS)' │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+│ 23      │ 'RS256 inscription valide'                            │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+│ 24      │ 'RS256 inscription : autre origine'                   │ 'refuse (origin)'             │ 'refuse (Unexpected response origin "https://exemple.test", expected one of: ht)' │ 'oui'  │
+│ 25      │ 'RS256 inscription : autre domaine (RP ID)'           │ 'refuse (rp_id)'              │ 'refuse (Unexpected RP ID hash)'                                                  │ 'oui'  │
+│ 26      │ 'RS256 inscription : sans présence (UP)'              │ 'refuse (user_presence)'      │ 'refuse (User presence was required, but user was not present)'                   │ 'oui'  │
+│ 27      │ 'RS256 inscription : sans vérification (UV)'          │ 'refuse (user_verification)'  │ 'refuse (User verification was required, but user could not be verified)'         │ 'oui'  │
+│ 28      │ 'RS256 inscription : autre défi'                      │ 'refuse (challenge)'          │ 'refuse (Unexpected registration response challenge "AAAAAAAAAAAAAAAAAAAAAAAAAA)' │ 'oui'  │
+│ 29      │ 'RS256 inscription : mauvais type'                    │ 'refuse (type)'               │ 'refuse (Unexpected registration response type: webauthn.get)'                    │ 'oui'  │
+│ 30      │ 'RS256 inscription : crossOrigin true'                │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 31      │ 'RS256 inscription : topOrigin présent'               │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 32      │ 'RS256 inscription : BS sans BE'                      │ 'refuse (backup_state)'       │ 'refuse (Single-device credential indicated that it was backed up, which should)' │ 'oui'  │
+│ 33      │ 'RS256 inscription : format packed sans preuve'       │ 'refuse (attestation_format)' │ 'refuse (No attestation signature provided in attestation statement (Packed))'    │ 'oui'  │
+│ 34      │ 'RS256 inscription : id différent de rawId'           │ 'refuse (credential_id)'      │ 'refuse (Credential ID was not base64url-encoded)'                                │ 'oui'  │
+│ 35      │ 'RS256 inscription : octets en trop'                  │ 'refuse (credential)'         │ 'refuse (Leftover bytes detected while parsing authenticator data)'               │ 'oui'  │
+│ 36      │ 'RS256 connexion valide (clé JWK convertie en COSE)'  │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+│ 37      │ 'RS256 connexion : signature altérée'                 │ 'refuse (signature)'          │ 'refuse'                                                                          │ 'oui'  │
+│ 38      │ 'RS256 connexion : autre origine'                     │ 'refuse (origin)'             │ 'refuse (Unexpected response origin "https://exemple.test", expected one of: ht)' │ 'oui'  │
+│ 39      │ 'RS256 connexion : autre domaine (RP ID)'             │ 'refuse (rp_id)'              │ 'refuse (Unexpected RP ID hash)'                                                  │ 'oui'  │
+│ 40      │ 'RS256 connexion : sans présence (UP)'                │ 'refuse (user_presence)'      │ 'refuse (User not present during authentication)'                                 │ 'oui'  │
+│ 41      │ 'RS256 connexion : sans vérification (UV)'            │ 'refuse (user_verification)'  │ 'refuse (User verification required, but user could not be verified)'             │ 'oui'  │
+│ 42      │ 'RS256 connexion : mauvais type'                      │ 'refuse (type)'               │ 'refuse (Unexpected authentication response type: webauthn.create)'               │ 'oui'  │
+│ 43      │ 'RS256 connexion : crossOrigin true'                  │ 'refuse (cross_origin)'       │ 'accepte'                                                                         │ 'NON'  │
+│ 44      │ 'RS256 connexion : compteur qui recule'               │ 'refuse'                      │ 'refuse (Response counter value 5 was lower than expected 5)'                     │ 'oui'  │
+│ 45      │ 'RS256 connexion : passkey synchronisée (0/0, BE+BS)' │ 'accepte'                     │ 'accepte'                                                                         │ 'oui'  │
+└─────────┴───────────────────────────────────────────────────────┴───────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────┴────────┘
+✔ W01 SAYLESS et @simplewebauthn/server 14.1.0 : mêmes décisions sur 46 cas, sauf les réponses d’une autre origine (iframe) que SAYLESS seul refuse (561.888613ms)
+✔ A01 inscription : ES256 et RS256 acceptés ; chaque étape de la spécification refuse ce qui doit l’être (152.613983ms)
+✔ A02 connexion : signature, compteur, identifiant d’utilisateur et drapeaux vérifiés (150.669399ms)
+✔ A03 lecteur CBOR : entrées malformées, imbrication excessive, clés en double et longueurs impossibles refusées (0.749826ms)
+ℹ tests 134
+ℹ suites 0
+ℹ pass 134
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 125048.593239
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:integration
+> node --test tests/frontend-integration.test.mjs
+
+✔ catalogue publié, total disponible non plafonné et refus des variantes hors catalogue (1070.818988ms)
+✔ inventaire non confirmé, pause et panne D1 ferment le parcours (436.838882ms)
+✔ domicile, devis signé à 83,50 €, CGV et coordonnées demandées uniquement sur Stripe (618.208538ms)
+✔ relais du fournisseur, devis à 79,90 €, revalidation du point et panne sans solution fictive (639.594961ms)
+✔ le client et le serveur refusent hors zone, deux pièces et une taille épuisée (584.838011ms)
+✔ double clic puis perte de la réponse, même tentative et une seule réservation (529.510827ms)
+✔ confirmation avec la paire attendue, statut en attente puis paiement confirmé une seule fois (824.432014ms)
+✔ paramètres désactivés, CGV obsolètes et suivi indisponible donnent des refus explicites (1051.459981ms)
+✔ v1.3 : changement serveur des CGV entre devis et paiement, nouveau consentement requis (479.276034ms)
+✔ v1.3 : réponse perdue et devis expiré, puis tentative payée retrouvée sans nouveau stock (859.249608ms)
+✔ v1.3 : adresses des relais identiques dans la recherche, le devis et la commande (730.047227ms)
+✔ v1.3 : suivi authentifié, jeton expiré et lien non énumérable avec e-mails simulés (967.295782ms)
+✔ v1.3 : contact, retour et rétractation enregistrés chiffrés, accusés en file sans vrai envoi (512.024712ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10006.696976
