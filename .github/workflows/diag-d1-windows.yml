@@ -1,0 +1,52 @@
+# Diagnostic TEMPORAIRE (branche jetable claude/diag-d1-windows, jamais fusionnée, supprimée après
+# lecture) : ECONNRESET du transport D1 local sous Windows. Compare le banc sans limite
+# (SAYLESS_D1_SLOTS=0, ancien comportement) et avec la limite de 16 requêtes D1 simultanées, avec
+# sept fichiers de test en parallèle comme sur le PC du fondateur (8 processeurs).
+# Aucun secret, aucun déploiement, lecture seule ; tests, scénarios et assertions inchangés.
+name: Diagnostic D1 Windows (temporaire)
+
+on:
+  push:
+    branches: ['claude/diag-d1-windows']
+
+permissions:
+  contents: read
+
+jobs:
+  d1:
+    name: windows slots=${{ matrix.slots }} essai ${{ matrix.run }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        slots: ['0', '16']
+        run: [1, 2]
+    steps:
+      - name: Fins de ligne identiques à la procédure (LF)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Installation (package-lock.json, sans scripts d’installation)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Suite backend complète, sept fichiers en parallèle
+        shell: pwsh
+        env:
+          SAYLESS_D1_SLOTS: ${{ matrix.slots }}
+          SAYLESS_D1_TRACE: '1'
+        run: |
+          $script = (Get-Content package.json -Raw | ConvertFrom-Json).scripts.'test:backend'
+          $files = ($script -replace '^node --test ', '').Split(' ', [System.StringSplitOptions]::RemoveEmptyEntries)
+          Write-Host "Processeurs : $([Environment]::ProcessorCount) ; fichiers : $($files.Count) ; SAYLESS_D1_SLOTS=$env:SAYLESS_D1_SLOTS"
+          node --test --test-concurrency=7 @files 2>&1 | Tee-Object -FilePath sortie.txt
+          $code = $LASTEXITCODE
+          $count = { param($p) (Select-String -Path sortie.txt -Pattern $p -AllMatches | ForEach-Object { $_.Matches.Count } | Measure-Object -Sum).Sum }
+          Write-Host '---- Synthèse ----'
+          Select-String -Path sortie.txt -Pattern '^# (tests|pass|fail) |Guichet D1|^not ok ' | ForEach-Object { $_.Line }
+          Write-Host "BILAN slots=$env:SAYLESS_D1_SLOTS code=$code ECONNRESET=$(& $count 'ECONNRESET') fetch_failed=$(& $count 'fetch failed')"
+          exit 0
