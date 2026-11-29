@@ -16,7 +16,7 @@ import { attemptsOf, explainCode, fingerprint, pushReady, sendToDevices, validSu
 import { listBackups } from './backup.mjs';
 import { COST, fits } from './budget.mjs';
 import { boxtalStatus, carrierName } from './boxtal.mjs';
-import { cancelLabel, checkBoxtal, decideLabel, ensureSubscriptions, labelDocument, labelFor, latestLabel, orderShipping, refreshLabel,
+import { EVENT_TYPES, cancelLabel, checkBoxtal, decideLabel, ensureSubscriptions, labelDocument, labelFor, latestLabel, orderShipping, refreshLabel,
   requestLabel, requestTestLabel, saveShippingSettings, shippingHealth, shippingOverview, simulateRates } from './shipping.mjs';
 
 const DEFAULT_REFERENCE_TOTAL = 26; // déclaration théorique du DROP 01, jamais imposée au stock
@@ -689,7 +689,11 @@ export async function handleStudio(request, ctx, { route, url, session, settings
     // Abonnements aux webhooks (bordereau prêt, suivi) vers ce Worker : Face ID.
     case 'POST /api/admin/shipping/subscribe': {
       requireStepUp();
-      return json({ ...(await ensureSubscriptions(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` })),
+      // confirm_absent : types dont le fondateur confirme, après la quarantaine, qu'aucun abonnement
+      // n'existe dans Boxtal (tentative d'issue inconnue). Corps facultatif.
+      const body = request.body ? await readJsonBody(request) : {};
+      const confirmAbsent = Array.isArray(body.confirm_absent) ? body.confirm_absent.filter((t) => EVENT_TYPES.includes(t)) : [];
+      return json({ ...(await ensureSubscriptions(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal`, confirmAbsent })),
         overview: await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }) });
     }
     // Bordereau d'essai du Sandbox (Face ID) : sans commande, de l'expéditeur vers lui-même.

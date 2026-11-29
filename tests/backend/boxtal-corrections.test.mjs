@@ -16,7 +16,7 @@ import { STUDIO, studio } from './studio-helpers.mjs';
 import { BX, boxtalSim } from './boxtal-sim.mjs';
 import { handleOps, runScheduled } from '../../backend/src/routes.mjs';
 import { boxtalSignature, createBoxtal, parseQuote } from '../../backend/src/boxtal.mjs';
-import { SUBSCRIPTION_LEASE, providerTime, trackingDecision } from '../../backend/src/shipping.mjs';
+import { RESTORE_HOLDS_TABLE, SUBSCRIPTION_LEASE, SUBSCRIPTION_QUARANTINE, providerTime, trackingDecision } from '../../backend/src/shipping.mjs';
 import { dumpDatabase, restoreDatabase } from '../../backend/src/backup.mjs';
 
 before(startDatabases);
@@ -291,17 +291,26 @@ test('BC05 abonnements : réponse perdue (créé ou non chez Boxtal), bail et re
   const dup = await b.sensitive('POST', '/api/admin/shipping/subscribe');
   assert.deepEqual([dup.status, dup.body.error], [409, 'subscription_duplicate']);
   assert.equal(b.posts(), posts);
-  // 4. Réponse perdue SANS création chez Boxtal : pendant le bail, rien n'est recréé ; après, Boxtal
-  // est relu et l'abonnement créé une seule fois.
+  // 4. Réponse perdue SANS création chez Boxtal (BX2-R2) : la tentative reste enregistrée ; jamais
+  // reprise automatiquement, ni pendant le bail ni après ; seulement après la quarantaine ET ta
+  // confirmation explicite (Face ID), journalisée.
   const c = await sandbox();
   c.sim.fail('POST', SUB_PATH, 'network');
   assert.equal((await c.sensitive('POST', '/api/admin/shipping/subscribe')).body.error, 'subscription_uncertain');
   const during = await c.sensitive('POST', '/api/admin/shipping/subscribe');
-  assert.deepEqual([during.status, during.body.error], [409, 'subscription_in_progress'], 'bail en cours : rien de recréé');
-  assert.equal(c.sim.subscriptions.length, 1);
+  assert.deepEqual([during.status, during.body.error], [409, 'subscription_in_progress'], 'tentative récente : rien de recréé');
   c.clock.t += SUBSCRIPTION_LEASE + 1;
-  assert.equal((await c.sensitive('POST', '/api/admin/shipping/subscribe')).status, 200);
+  const expired = await c.sensitive('POST', '/api/admin/shipping/subscribe');
+  assert.deepEqual([expired.status, expired.body.error], [409, 'subscription_in_progress'], 'bail expiré : tentative incertaine jamais reprise');
+  c.clock.t += SUBSCRIPTION_QUARANTINE;
+  const unconfirmed = await c.sensitive('POST', '/api/admin/shipping/subscribe');
+  assert.deepEqual([unconfirmed.status, unconfirmed.body.error], [503, 'subscription_uncertain'], 'après la quarantaine : confirmation exigée');
+  assert.deepEqual(unconfirmed.body.problems.filter((x) => x.confirmable).map((x) => x.event), ['DOCUMENT_CREATED']);
+  assert.equal(c.sim.subscriptions.length, 1, 'aucune création sans confirmation');
+  const confirmed = await c.sensitive('POST', '/api/admin/shipping/subscribe', { confirm_absent: ['DOCUMENT_CREATED'] });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
   assert.deepEqual(c.sim.subscriptions.map((s) => s.eventType).sort(), ['DOCUMENT_CREATED', 'TRACKING_CHANGED']);
+  assert.equal(await c.count(`SELECT COUNT(*) FROM audit_log WHERE action = 'boxtal_subscription_absent' AND target = 'DOCUMENT_CREATED'`), 1);
 });
 
 test('BC06 devis stricts : montants, décimales, devise et cohérence HT/TTC ; offres écartées comptées dans la simulation', async () => {

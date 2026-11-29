@@ -76,7 +76,15 @@ async function catalogResponse(ctx, catalog) {
   return { ...catalog, products };
 }
 
-export async function handlePublicApi(request, env, options = {}) {
+// Entrées déployables (boutique, Worker, tâche planifiée) : un environnement non déclaré n'est pas
+// un poste local. ENVIRONMENT absent ou vide y vaut « undeclared », refusé pour Boxtal comme un
+// environnement inconnu (aucun client, aucun webhook, aucune étape planifiée). Les bancs et scripts
+// qui appellent directement le client Boxtal ne passent pas par ici.
+export const declaredEnv = (env) => (env && (env.ENVIRONMENT === undefined || env.ENVIRONMENT === null || env.ENVIRONMENT === '')
+  ? { ...env, ENVIRONMENT: 'undeclared' } : env);
+
+export async function handlePublicApi(request, rawEnv, options = {}) {
+  const env = declaredEnv(rawEnv);
   const { ctx, deps } = createContext(env, options.deps);
   const url = new URL(request.url);
   const route = `${request.method} ${url.pathname.replace(/\/+$/, '')}`;
@@ -165,7 +173,8 @@ async function termsResponse(ctx, version, deps) {
 }
 
 // Worker d'exploitation : API de SAYLESS STUDIO, webhook Stripe et santé.
-export async function handleOps(request, env, options = {}) {
+export async function handleOps(request, rawEnv, options = {}) {
+  const env = declaredEnv(rawEnv);
   const { ctx, deps } = createContext(env, options.deps);
   const url = new URL(request.url);
   if (url.pathname.startsWith('/api/admin/')) {
@@ -241,7 +250,8 @@ export async function handleOps(request, env, options = {}) {
 
 // Tâche de chaque minute : balayage, envois, rapport de 10 h ; chaque heure : relances de relais,
 // sauvegarde chiffrée (une fois par jour après 3 h) et conservation des données.
-export async function runScheduled(env, options = {}) {
+export async function runScheduled(rawEnv, options = {}) {
+  const env = declaredEnv(rawEnv);
   // Offre gratuite : 50 requêtes D1 et 50 appels externes au plus ; 2 requêtes gardées pour la
   // déclaration des canaux et le battement, qui passent toujours. Le travail restant attend la minute suivante.
   const { ctx, deps, budget } = budgetedContext(env, options, { reserve: 2 });

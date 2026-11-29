@@ -357,6 +357,8 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 - Le banc envoie désormais au plus 16 requêtes D1 simultanées au moteur local ; les autres attendent leur tour. Scénarios (200 et 300 clients simultanés), erreurs comptées et assertions inchangés ; aucun réessai. Mesuré sur t01 : 45 connexions au lieu de 398, même durée.
 - `SAYLESS_D1_SLOTS=0` rétablit l'ancien comportement pour comparer ; `SAYLESS_D1_TRACE=1` affiche le pic.
 
+**Validé sur ton PC le 29 novembre** (bloc A sur `fb52dad`, copie neuve, SHA contrôlé) : 357/357 tests, 13 vérifications commerciales, `npm audit` à 0, **aucun journal D1** ; t01 en 66,6 s et t02 en 68,1 s, réussis ; D1-W1 : 26 achats, 274 refus, 130 webhooks en 200, aucune erreur de transport. La réserve est levée pour cette version ; le bloc A de chaque nouvelle version le revérifie. La cause exacte des anciennes erreurs reste une explication étayée, pas une mesure directe.
+
 ## 8. Codes affichés et quoi faire
 
 | Code | Ce que ça veut dire | Que faire |
@@ -388,7 +390,7 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 - Le temps de calcul réel sur Cloudflare n'est pas mesuré. Sous Node, la signature native coûte environ 0,1 ms (mesure de Work), une fois toutes les 6 heures environ.
 - Les requêtes D1 sont comptées en local (test N24), pas sur Cloudflare.
 - Apple n'a jamais été sollicité pour vérifier sa tolérance aux renouvellements du jeton : la règle d'Apple (pas plus d'un renouvellement par heure) est respectée par construction, avec 6 heures au moins.
-- Le transport D1 local sur ton PC est validé sous réserve (section 7).
+- Le transport D1 local sur ton PC est validé depuis le 29 novembre (`fb52dad`, aucune erreur ; section 7) ; chaque bloc A le revérifie.
 - La confirmation de réception par Safari sur iPhone est testée en simulation seulement.
 - Les liaisons et secrets réellement présents sur Cloudflare ne sont pas lus par moi. L'assistant les contrôle pendant la mise à jour.
 
@@ -396,7 +398,7 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 
 Base D1, secrets, sauvegardes, Face ID et codes de secours sont conservés :
 
-- La base n'est pas recréée. Les migrations manquantes parmi `0009` à `0013` n'ajoutent que des tables, des colonnes et des réglages par défaut (`0012` : expéditions Boxtal, coupées par défaut ; `0013` : corrections du contre-audit Boxtal, Boxtal toujours coupé).
+- La base n'est pas recréée. Les migrations manquantes parmi `0009` à `0014` n'ajoutent que des tables, des colonnes et des réglages par défaut (`0012` : expéditions Boxtal, coupées par défaut ; `0013` et `0014` : corrections des contre-audits Boxtal, qui conservent le mode de Boxtal tel qu'il est, coupé tant que tu ne l'as pas activé).
 - Les secrets ne sont ni régénérés ni renvoyés : Discord, Stripe TEST, Resend et clés VAPID restent en place.
 - Les réglages faits avec `reglage` sont conservés.
 - Les sauvegardes, les appareils Face ID et les codes de secours ne sont pas touchés.
@@ -423,7 +425,7 @@ Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des 
   if ($LASTEXITCODE -ne 0) { throw 'Installation incomplète' }
   npm.cmd run test:review:d1
   if ($LASTEXITCODE -ne 0) { throw "Transport D1 en échec : envoie-moi le dossier $copie\.journaux-tests" }
-  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test:review:apple', 'test:review:boxtal', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
+  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test:review:apple', 'test:review:boxtal', 'test:review:boxtal2', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
     npm.cmd run $suite
     if ($LASTEXITCODE -ne 0) { throw "Suite en échec : $suite" }
   }

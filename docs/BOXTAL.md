@@ -1,18 +1,18 @@
 # Expéditions Boxtal — intégration Sandbox
 
-**Préparé par Claude le 28 novembre 2026, corrigé le 29 novembre** après le contre-audit de Work (BX-R1 à BX-R7 : [`CORRECTIONS-BOXTAL-CLAUDE.md`](CORRECTIONS-BOXTAL-CLAUDE.md)). Tout est limité à l'environnement **Sandbox** de Boxtal : aucune clé de production, aucun achat réel, aucun frais, aucun déploiement fait par Claude, aucune modification de la boutique publique. Les tests simulent Boxtal ; la recette réelle sur le Sandbox reste à faire par le fondateur (section 9).
+**Préparé par Claude le 28 novembre 2026, corrigé le 29 novembre** après le contre-audit de Work (BX-R1 à BX-R7 : [`CORRECTIONS-BOXTAL-CLAUDE.md`](CORRECTIONS-BOXTAL-CLAUDE.md)), **puis le 30 novembre** après son second contre-audit (BX2-R1, BX2-R2 et réserves : [`CORRECTIONS-BOXTAL-2-CLAUDE.md`](CORRECTIONS-BOXTAL-2-CLAUDE.md)). Tout est limité à l'environnement **Sandbox** de Boxtal : aucune clé de production, aucun achat réel, aucun frais, aucun déploiement fait par Claude, aucune modification de la boutique publique. Les tests simulent Boxtal ; la recette réelle sur le Sandbox reste à faire par le fondateur (section 9).
 
 ## 1. Ce qui est fait
 
 | Demande | Où | État réel |
 | --- | --- | --- |
-| API Boxtal v3 | `backend/src/boxtal.mjs` | Client Sandbox uniquement : points relais, commandes d'expédition, bordereaux, suivi, abonnements aux webhooks. Testé contre un Boxtal simulé : 23 scénarios B, 9 scénarios de correction BC, 16 contrôles indépendants de Work. |
+| API Boxtal v3 | `backend/src/boxtal.mjs` | Client Sandbox uniquement : points relais, commandes d'expédition, bordereaux, suivi, abonnements aux webhooks. Testé contre un Boxtal simulé : 23 scénarios B, 14 scénarios de correction BC, 22 contrôles indépendants de Work (deux contre-audits). |
 | Points relais de la boutique | `backend/src/shipping.mjs`, `GET /api/relay-points` | Raccordé à Boxtal (offre « point relais » de STUDIO). Le sélecteur en liste de la boutique de Work fonctionne sans changement. **La carte reste à intégrer par Work** (section 7). |
 | Tarifs de livraison | STUDIO › Plus › Expéditions | Simulation par le devis Sandbox (API v1 : la v3 n'a pas de devis) ; marge face à 4,90 € et 8,50 €. Les prix payés par le client ne changent pas. |
 | Bordereaux fictifs | STUDIO, détail d'une commande, et bordereau d'essai dans Expéditions | Sous Face ID ; un seul bordereau actif par commande. |
 | Suivi des colis | Webhook signé `/webhooks/boxtal`, relève toutes les 10 min | Étapes « expédiée », « remise », « retournée » posées seules ; numéro et lien du transporteur. Le suivi ne recule jamais (section 3). |
 | Notifications | Discord, iPhone, e-mail client | Bordereau créé, prêt, refusé, à vérifier, annulé ; colis expédié, en relais, retiré ou livré, retourné, incident. Écrites avec la transition, dans le même lot D1. E-mail « Ta commande est en route » avec le lien du transporteur. |
-| Doubles achats | Base D1 | Bordereau réservé avant l'appel ; index unique ; réponse perdue jamais rachetée ; aucun achat après la restauration d'une copie avant ta décision. |
+| Doubles achats | Base D1 et registre KV | Bordereau réservé avant l'appel ; index unique ; réponse perdue jamais rachetée ; après la restauration d'une copie, aucune commande de la copie (payée ou non) ne reçoit de bordereau avant ta décision ; achat noté hors base avant l'appel, contre un retour arrière (Time Travel). |
 | Erreurs et pannes | Partout | Refus, clés refusées, quota, panne, réponse incertaine : chacun a son traitement (section 4). |
 
 ## 2. Documentation de Boxtal utilisée
@@ -32,7 +32,7 @@ Le 28 novembre, l'outil de Claude ne rendait pas les pages du guide (application
 
 **Pas établi, à vérifier par la recette Sandbox :**
 
-- Les clés de l'application v3 acceptées par le devis v1 (le code les réutilise en Basic).
+- Les clés de l'application v3 acceptées par le devis v1 : **hypothèse**. Le code les réutilise en Basic, sauf si des secrets v1 dédiés sont saisis (`BOXTAL_SANDBOX_V1_ACCESS_KEY`, `BOXTAL_SANDBOX_V1_SECRET_KEY`) ; la simulation indique les clés utilisées. Jamais de clé de production pour contourner un refus.
 - L'encodage exact de la signature : hexadécimal d'après des clients open source (le code accepte aussi la base64).
 - `422` renvoyé par le bordereau et le suivi juste après la commande (traité comme « pas encore »), 30 points au plus par recherche, événements fictifs du Sandbox jusqu'à la livraison : relevés dans des clients open source.
 - Le champ `status=UNAVAILABLE` d'un point relais, utilisé par le simulateur, n'est pas décrit dans le schéma officiel : les fermetures réelles restent à observer.
@@ -48,7 +48,8 @@ Le 28 novembre, l'outil de Claude ne rendait pas les pages du guide (application
 
 - Le code ne connaît que le Sandbox (`api.boxtal.build`, `test.envoimoinscher.com`) : aucune adresse de production n'existe dans le dépôt.
 - Boxtal est **coupé par défaut** (migration 0012). Le fondateur l'active dans STUDIO, sous Face ID, et seulement si les clés Sandbox sont saisies.
-- Environnements autorisés : `staging` (Worker et boutique de TEST), `test` (bancs), `local`, ou `ENVIRONMENT` absent (bancs et scripts locaux). `production` et toute autre valeur sont refusés : aucun client Boxtal, aucune étape Boxtal dans la tâche planifiée, et le webhook répond 403 **avant de lire le corps et avant toute écriture**, même pour un événement bien signé.
+- Environnements autorisés : `staging` (Worker et boutique de TEST), `test` (bancs), `local`. `production` et toute autre valeur sont refusés : aucun client Boxtal, aucune étape Boxtal dans la tâche planifiée, et le webhook répond 403 **avant de lire le corps et avant toute écriture**, même pour un événement bien signé.
+- **`ENVIRONMENT` absent, vide ou nul : refusé par défaut** aux entrées déployées (boutique, Worker, tâche planifiée), où il vaut `undeclared` ; l'écran Santé l'indique (BC13). Les bancs déclarent `test` ; un client construit directement par un banc ou un script garde le régime local.
 - Une future configuration de production devra déclarer `ENVIRONMENT=production`.
 - Une clé de production envoyée au Sandbox est refusée par Boxtal (401) : rien ne peut être acheté.
 
@@ -76,7 +77,7 @@ Vérifié par le serveur pour chaque route, pas seulement par les boutons masqu�
 | État | Sens | Suite |
 | --- | --- | --- |
 | `requesting` | Réservé en base, appel en cours | Réponse de Boxtal, ou « à vérifier » après 2 min |
-| `uncertain` | Issue inconnue (réseau, délai, 5xx, réponse illisible, redirection), ou base restaurée depuis une copie (`restored_backup`) | Jamais racheté : webhook portant son identifiant, ou décision du fondateur |
+| `uncertain` | Issue inconnue (réseau, délai, 5xx, réponse illisible, redirection), commande restaurée depuis une copie (`restored_backup`) ou achat noté hors base que la base ne connaît pas (`ledger_mismatch`) | Jamais racheté : webhook portant son identifiant, ou décision du fondateur |
 | `created` | Commande d'expédition confirmée par Boxtal | Bordereau, suivi, annulation possible avant dépôt |
 | `rejected` / `failed` | Refusé (données, clés, quota) ou jamais envoyé | Nouvelle demande possible |
 | `cancel_requested` | Annulation envoyée, issue inconnue | Relue chez Boxtal (lecture seule) |
@@ -88,7 +89,8 @@ Vérifié par le serveur pour chaque route, pas seulement par les boutons masqu�
   - « Il existe chez Boxtal » avec la référence trouvée (vérifiée par une lecture chez Boxtal) ;
   - « Aucun envoi chez Boxtal » (un nouveau bordereau devient possible).
 - **Transitions atomiques :** chaque changement d'état d'un bordereau est écrit avec toutes ses suites dans un seul lot D1 : journal, ligne d'expédition, étapes de la commande, e-mail et notifications Discord et iPhone. Une panne n'écrit rien ; le renvoi (webhook, relève, balayage, nouvel essai) rejoue l'ensemble, sans doublon.
-- **Restauration d'une copie :** une copie ne connaît pas les bordereaux achetés après elle. Chaque commande encore expédiable sans bordereau actif passe « à vérifier » (`restored_backup`) : aucun nouvel achat pour elle avant ta décision, après recherche du numéro de commande dans le Sandbox. L'exercice `scripts/restore-backup.mjs` affiche leur nombre.
+- **Restauration d'une copie** (BX-R7, BX2-R1) : une copie ne connaît pas les bordereaux achetés après elle, même pour une commande impayée dans la copie et payée ensuite. **Chaque commande de la copie est retenue** (`shipping_restore_holds`), quel que soit son statut ; la base refuse la réservation d'un bordereau tant que la retenue est en attente. Une demande pour elle donne un bordereau « à vérifier » (`restored_backup`), sans appel à Boxtal ; celles déjà expédiables le reçoivent dès la restauration. Ta décision sous Face ID lève la retenue dans le même lot. Une nouvelle restauration remet les retenues en attente ; une commande créée ensuite n'est jamais retenue ; une copie antérieure aux expéditions reçoit la même retenue (table créée par la restauration, même définition que 0014). Paiements, stock et historique se rapprochent normalement. L'exercice `scripts/restore-backup.mjs` affiche le nombre de commandes à rapprocher.
+- **Registre hors base** (KV `BACKUPS`) : chaque achat est noté **avant** l'appel à Boxtal, sous `ledger/label/<commande>` et `ledger/sale/<session Stripe>` (identifiant, référence, instant ; aucune coordonnée, aucun lien de suivi). Une tentative notée que la base ne connaît pas (Time Travel, base remplacée, commande absente d'une copie puis recréée par le rejeu de son paiement) donne un bordereau « à vérifier » (`ledger_mismatch`) avec la référence notée, à chercher dans Boxtal ; ta décision met le registre à jour. KV illisible : aucune demande ; écriture refusée : rien n'est envoyé ; liaison absente hors des bancs : refus et alerte dans Santé (BC12).
 - **Annulation** (Face ID) : seulement avant le dépôt du colis (aucun statut de transport autre que « annoncé », état non final), vérifié aussi par la base au moment d'écrire.
 - **PDF :** demandé à Boxtal à chaque ouverture (Face ID, entrée au journal) ; jamais stocké, car il contient l'adresse du client.
 - **Bordereau d'essai** (écran Expéditions) : sans commande, de l'expéditeur vers lui-même, à domicile ou au premier point relais proche. Il permet de tester le Sandbox avant toute vente. Un seul essai actif à la fois.
@@ -126,10 +128,12 @@ Chaque étape n'est posée qu'une fois, et seulement pour une commande payée (�
 
 ### Abonnements aux webhooks
 
-« Activer » (Face ID) crée au plus **un abonnement actif** par application, type d'événement (`DOCUMENT_CREATED`, `TRACKING_CHANGED`) et adresse, même avec deux appareils ou des réponses perdues :
+« Activer » (Face ID) crée au plus **un abonnement actif** par application, type d'événement (`DOCUMENT_CREATED`, `TRACKING_CHANGED`) et adresse, même avec deux appareils, des appels lents ou des réponses perdues. Aucune idempotence de Boxtal n'est supposée, ni une liste de Boxtal toujours à jour (BX2-R2) :
 
-- une seule instance agit à la fois (bail de 60 s en base) ; la liste de Boxtal est relue après le bail, et un abonnement n'est créé que s'il manque toujours ;
-- réponse perdue : « création incertaine » ; Boxtal est relu avant toute nouvelle création (aucune clé d'idempotence n'est supposée) ;
+- une seule instance agit à la fois : bail de 60 s en base, compté depuis le début de l'invocation, pris en comparant l'échéance à une heure relue ;
+- **tentative enregistrée** juste avant l'appel par une écriture conditionnelle vérifiée (heure relue) : sans elle, aucun appel ; tant qu'elle n'a pas d'issue, aucun autre appareil ne crée rien, même après l'expiration du bail ;
+- résultat écrit sur l'identifiant de la tentative ; s'il n'est pas écrit, la ligne est relue (problème « en double » signalé, jamais un faux succès) ;
+- issue inconnue : « création incertaine », jamais reprise seule. Boxtal est relu à chaque essai et un abonnement apparu est repris. Après 10 minutes (un appel dure 8 s au plus), STUDIO propose « Confirmer l'absence » : ta confirmation, sous Face ID et journalisée, autorise une seule nouvelle tentative ;
 - seul `ACTIVE` compte. `SUSPENDED`, doublons chez Boxtal ou secret du Worker changé depuis la création : échec explicite dans STUDIO et dans la santé du site, jamais un abonnement de plus ;
 - secret : seule son empreinte est gardée, notée à la création ou prouvée par le premier webhook signé reçu. Un abonnement retrouvé chez Boxtal sans réponse est actif, mais « secret à confirmer par le premier webhook reçu ».
 
@@ -152,15 +156,16 @@ Webhook reçu pendant une panne de la base : réponse 500, l'événement n'est p
 
 ## 5. Données et secrets
 
-- **Aucune donnée de client** dans les tables de Boxtal, le journal, Discord, l'iPhone ou les sauvegardes du cache. Les coordonnées restent chiffrées dans `order_contacts` et ne sont déchiffrées en mémoire que pour l'appel qui crée le bordereau.
+- **Aucune coordonnée** (nom, e-mail, téléphone, adresse) dans les tables de Boxtal, le journal, le registre KV, Discord, l'iPhone ou le cache des points relais. Les coordonnées restent chiffrées dans `order_contacts` et ne sont déchiffrées en mémoire que pour l'appel qui crée le bordereau. **Exception, corrigée le 30 novembre :** les numéros et liens de suivi du transporteur, liés à la commande (voir ci-dessous), sont dans `shipping_labels`, dans le journal des étapes et dans les copies chiffrées.
 - **Expéditeur :** saisi dans STUDIO, chiffré (`PII_KEY`). Pour le Sandbox, une adresse fictive suffit.
 - **Secrets du Worker :**
   - `BOXTAL_SANDBOX_ACCESS_KEY` et `BOXTAL_SANDBOX_SECRET_KEY` : clés de l'application API v3 du compte Sandbox ;
+  - `BOXTAL_SANDBOX_V1_ACCESS_KEY` et `BOXTAL_SANDBOX_V1_SECRET_KEY` (facultatifs) : seulement si le devis v1 refuse les clés v3 ;
   - `BOXTAL_WEBHOOK_SECRET` : créé sur le PC du fondateur par l'assistant, jamais affiché.
 - **Boutique TEST (Pages) :** les deux clés Sandbox seulement, pour la recherche de points relais.
 - **Abonnements** (`boxtal_subscriptions`) : empreintes seulement (application dérivée de la clé d'accès, secret du webhook en HMAC), jamais une clé ni le secret.
 - Sauvegardes : `shipping_labels`, `boxtal_events` et `boxtal_subscriptions` sont copiés ; `relay_points` et `relay_searches` (cache public) ne le sont pas.
-- **Liens de suivi du transporteur** : ils ne sont pas anonymes (l'exemple officiel de Mondial Relay contient le numéro et un code postal). Ce sont des données liées à la commande : visibles dans STUDIO après connexion et par le client (référence et e-mail), jamais envoyées à Discord ni à l'iPhone. Leur effacement au terme de conservation des coordonnées toucherait le journal des étapes de commande, aujourd'hui inaltérable : **décision à prendre, rien n'est effacé pour l'instant.**
+- **Liens de suivi du transporteur** : ils ne sont pas anonymes (l'exemple officiel de Mondial Relay contient le numéro et un code postal). Ce sont des données liées à la commande : visibles dans STUDIO après connexion et par le client (référence et e-mail), jamais envoyées à Discord ni à l'iPhone. Leur effacement au terme de conservation des coordonnées toucherait le journal des étapes de commande, aujourd'hui inaltérable : **décision à prendre, rien n'est effacé pour l'instant.** Proposition (30 novembre) : lien gardé jusqu'à 90 jours après la livraison puis effacé de `shipping_labels` par la purge planifiée (qui le réefface après une restauration) ; journal limité désormais au transporteur et au numéro (5 ans, proposition de conservation existante), ce qui demande ton accord (format du journal, assertion de B11).
 
 ## 6. Offre gratuite Cloudflare
 
@@ -170,6 +175,7 @@ Webhook reçu pendant une panne de la base : réponse 500, l'événement n'est p
 | Recherche de points relais non gardée | 1 appel à Boxtal | 50 appels |
 | Tâche de chaque minute | 1 requête de plus (bordereau « en cours » trop ancien), seulement avec les clés | 50 |
 | Relève de secours (toutes les 10 min) | 3 colis au plus, chacun budgété (16 requêtes, 2 appels) | 50 et 50 |
+| Demande de bordereau (registre hors base) | 2 lectures et 2 écritures KV ; une décision : 2 écritures | KV gratuit : 100 000 lectures et 1 000 écritures par jour, une écriture par seconde sur une même clé ([Cloudflare](https://developers.cloudflare.com/kv/platform/limits)) |
 
 Bundles (`check:cloudflare`, `check-free-plan`, 29 novembre) : Worker et STUDIO 1 172 Kio (229 Kio compressés, pour information) ; fonctions de la boutique 162 Kio ; aucun `nodejs_compat`. Depuis le 4 septembre 2026, Cloudflare ne contrôle plus que la taille non compressée, 64 Mio sur toutes les offres ; la limite de 3 Mo compressés n'existe plus ([Cloudflare](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/)). Le temps de calcul hébergé (10 ms) n'est pas mesurable en local : à relever dans les métriques du Worker de test.
 
@@ -228,7 +234,19 @@ Deux options, à trancher avec le fondateur :
 | BC08 | Webhook et client bornés, redirection |
 | BC09 | Migration 0013 sur base 0012 peuplée, vrai Wrangler local |
 
-Les seize contrôles indépendants de Work (`tests/review/boxtal-*.test.mjs` : BX-A1 à BX-A6, BX-R1 à BX-R7) tournent par `npm run test:review:boxtal`, en CI Linux et Windows et dans le bloc A.
+`tests/backend/boxtal-second-corrections.test.mjs` (dans `test:backend`) ajoute les cas du 30 novembre :
+
+| Tests | Ce qui est vérifié |
+| --- | --- |
+| BC10 | Abonnements : appel en cours vu par un autre appareil, bail expiré pendant l'appel, réponse perdue avec liste en retard, confirmation trop tôt ignorée, reprise de l'abonnement apparu |
+| BC11 | Restauration : commande impayée dans la copie puis payée et rejouée, décisions « existe » et « aucun envoi », nouvelle restauration, commande nouvelle libre, copie antérieure à 0012, copie sans commande inchangée |
+| BC12 | Registre hors base : retour arrière sans la barrière, commande absente de la copie recréée par le rejeu (lien 1.0), KV illisible, refusé ou absent hors des bancs |
+| BC13 | `ENVIRONMENT` absent : webhook, STUDIO, tâche planifiée et boutique refusés |
+| BC14 | Migration 0014 sur base 0013 peuplée, collision annulée, vrai Wrangler local (quatorze migrations) |
+
+BC05 (étape 4) a été adapté au protocole de tentative : il attendait une recréation automatique après le bail, ce que BX2-R2 interdit ; il vérifie désormais la quarantaine et ta confirmation ([détail](CORRECTIONS-BOXTAL-2-CLAUDE.md#4-bx2-r2--tentative-dabonnement-enregistrée)).
+
+Les seize contrôles du premier contre-audit de Work (`tests/review/boxtal-integrity`, `-migrations`, `-open-issues` : BX-A1 à BX-A6, BX-R1 à BX-R7) tournent par `npm run test:review:boxtal` ; les six du second (`tests/review/boxtal-second-*` : BX2-A1 à BX2-A4, BX2-R1, BX2-R2) par `npm run test:review:boxtal2`. Les deux en CI Linux et Windows et dans le bloc A.
 
 Recette navigateur de STUDIO (`tests/browser/studio_e2e.py`, Chrome) : bordereau « à vérifier » tranché sous Face ID, bordereau créé avec suivi, écran Expéditions. Aucune erreur, aucune violation CSP.
 
@@ -240,8 +258,8 @@ Copie chaque bloc en entier. Ordre : **A**, puis la vérification de Work et ta 
 
 **Bloc C : mettre à jour TEST.** C'est le bloc C de `docs/NOTIFICATIONS-PUSH.md` (section 10), seulement après le contre-audit de Work et ta décision.
 
-- Les migrations 0012 et 0013 n'ajoutent que des tables, des colonnes et des réglages ; un point de restauration de la base est noté avant.
-- Boxtal reste coupé après la mise à jour.
+- Les migrations 0012, 0013 et 0014 n'ajoutent que des tables, des colonnes et des réglages ; un point de restauration de la base est noté avant.
+- La mise à jour conserve le mode actuel de Boxtal (0013 et 0014 n'y touchent pas) : coupé tant que tu ne l'as pas activé.
 
 **Bloc D : identifiants Boxtal Sandbox sur le Worker TEST** (après le bloc C)
 
@@ -302,7 +320,8 @@ Copie chaque bloc en entier. Ordre : **A**, puis la vérification de Work et ta 
 - **Prix de livraison :** dans le devis Sandbox d'une intégration publique (colis de 0,5 kg, Paris → Lyon), Chrono 2Shop Direct coûte 5,40 € TTC (client : 4,90 €) et Mondial Relay Domicile France 8,66 € TTC (client : 8,50 €). Le devis du Sandbox sur ton compte, avec le vrai poids, tranchera. D'autres offres de ce devis étaient moins chères (Mondial Relay C.pourToi en relais, Chrono 2ShopDirect Retour à domicile).
 - **Poids et dimensions** d'un hoodie emballé : les valeurs par défaut (1 kg, 35 × 28 × 6 cm) ne sont pas tes mesures. Tu as déclaré un sachet de 55 × 45 cm, environ 711 g (S), 821 g (M) et 872 g (L), et une épaisseur de 10 cm seulement estimée. Règle le colis dans STUDIO (Offres et colis) avant d'interpréter une simulation de tarif.
 - **Chrono2ShopDirect** : réservé aux expéditeurs professionnels d'après la liste officielle des offres ; à confirmer pour ton compte, sinon choisir une autre offre relais dans STUDIO.
-- **Liens de suivi** : effacement ou non au terme de conservation des coordonnées (section 5).
+- **Liens de suivi** : durée de conservation et place dans le journal (proposition en section 5).
+- **Transporteur affiché** : la boutique, ses projets de CGV, Stripe et la table des tarifs disent encore « Colissimo » pour le domicile, alors que l'offre retenue est Mondial Relay. Proposition : un libellé unique fourni par le serveur avec le devis, repris par la boutique (Work) et par Stripe ; texte à choisir par toi (« Livraison à domicile » ou « Mondial Relay à domicile ») ; prix inchangés. Rien n'est modifié tant que ce n'est pas décidé ([détail](CORRECTIONS-BOXTAL-2-CLAUDE.md#transporteur-affiché--proposition-à-work-et-au-fondateur)).
 - **Carte de la boutique :** option A ou B (section 7), à réaliser par Work.
 - **Expéditeur en production :** adresse réelle imprimée sur les bordereaux (ou point de dépôt) ; à décider avant la production.
 - **Production :** non prévue dans cette version. Elle demandera une nouvelle livraison, un contre-audit et ta validation.
@@ -313,4 +332,6 @@ Copie chaque bloc en entier. Ordre : **A**, puis la vérification de Work et ta 
 - L'acquittement d'un webhook en moins de 2 secondes sur Cloudflare.
 - Les secrets côté boutique TEST (Pages) et la recherche de points relais depuis la boutique hébergée.
 - Le temps de calcul hébergé et les quotas réels.
+- Le registre hors base sur le vrai KV : propagation (60 s au plus), quotas, refus d'une seconde écriture sur la même clé en moins d'une seconde.
+- Le protocole Time Travel ([DONNEES-ET-SAUVEGARDES.md](DONNEES-ET-SAUVEGARDES.md#retour-arrière-time-travel--protocole)) : jamais exécuté.
 - L'impression d'un bordereau réel et un dépôt chez un transporteur (exclus : Sandbox seulement).

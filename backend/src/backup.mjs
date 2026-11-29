@@ -83,9 +83,10 @@ export function checkDump(dump) {
 // stock ne doivent pas rejouer les mouvements déjà appliqués). Par lots : peu de requêtes.
 // `createdAt` (instant de la copie) : les e-mails non confirmés de la copie ont pu partir depuis ;
 // leur protection contre les doublons est datée au plus tard de la copie (markRestoredEmails).
-// Expéditions : un bordereau a pu être acheté après la copie ; toute commande encore expédiable sans
-// bordereau actif est mise « à vérifier » (restoreShippingBarrier) : aucun second achat avant le
-// rapprochement avec Boxtal par le fondateur. `now` : instant de la restauration (tests).
+// Expéditions : un bordereau a pu être acheté après la copie, même pour une commande impayée dans la
+// copie et payée ensuite ; toutes les commandes de la copie sont retenues (restoreShippingBarrier) :
+// aucun achat de bordereau pour elles avant le rapprochement avec Boxtal par le fondateur, sous Face
+// ID. `now` : instant de la restauration (tests).
 export async function restoreDatabase(db, dump, { chunk = 200, createdAt = null, now = Math.floor(Date.now() / 1000) } = {}) {
   const tables = dump.objects.filter((x) => x.type === 'table');
   if (tables.length) await db.batch(tables.map((o) => db.prepare(o.sql)));
@@ -101,7 +102,7 @@ export async function restoreDatabase(db, dump, { chunk = 200, createdAt = null,
   const rest = dump.objects.filter((x) => x.type !== 'table');
   if (rest.length) await db.batch(rest.map((o) => db.prepare(o.sql)));
   if (createdAt && dump.tables.outbox?.length && 'uncertain_since' in dump.tables.outbox[0]) await markRestoredEmails(db, createdAt);
-  await restoreShippingBarrier(db, now);
+  await restoreShippingBarrier(db, now, { backupAt: createdAt });
   return invariants(db);
 }
 

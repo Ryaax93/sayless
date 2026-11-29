@@ -70,15 +70,16 @@ const MESSAGES = {
   subscription_suspended: 'Abonnement suspendu chez Boxtal : réactive-le dans le tableau de bord Boxtal (Sandbox), puis touche de nouveau « Activer ».',
   subscription_secret_changed: 'Le secret du webhook a changé depuis la création de l’abonnement : remets l’ancien secret, ou supprime l’abonnement dans Boxtal, puis « Activer ».',
   subscription_duplicate: 'Deux abonnements actifs du même type chez Boxtal : supprimes-en un dans le tableau de bord Boxtal (Sandbox).',
-  subscription_uncertain: 'Réponse de Boxtal perdue : rien n’est recréé tout de suite. Réessaie dans une minute ; Boxtal sera relu d’abord.',
-  subscription_in_progress: 'Activation déjà en cours depuis un autre appareil. Réessaie dans une minute.',
+  subscription_uncertain: 'Création incertaine (réponse de Boxtal perdue) : rien n’est recréé automatiquement. Boxtal est relu à chaque essai ; après 10 minutes sans abonnement visible, tu pourras confirmer son absence.',
+  subscription_in_progress: 'Création en cours ou à vérifier (autre appareil, ou réponse perdue il y a moins de 10 minutes). Réessaie un peu plus tard.',
   environment_refused: 'Boxtal Sandbox est refusé dans cet environnement.',
+  ledger_missing: 'Registre hors base absent (liaison KV « BACKUPS » du Worker) : aucun bordereau ne peut être acheté. Vérifie la configuration du TEST.',
   service_unavailable: 'Service momentanément injoignable. Réessaie dans un instant.',
 };
 const message = (code) => MESSAGES[code] ?? 'Action impossible pour le moment. Réessaie dans un instant.';
 // État d'un abonnement Boxtal (écran Expéditions).
 const SUB_PROBLEMS = { suspended: 'suspendu chez Boxtal', secret_changed: 'secret du webhook changé depuis la création', duplicate: 'en double chez Boxtal',
-  uncertain: 'création incertaine, à relancer dans une minute', failed: 'création refusée par Boxtal', pending: 'création en cours', auth: 'clés refusées par Boxtal' };
+  uncertain: 'création incertaine, à rapprocher (relue chez Boxtal, puis ta confirmation après 10 minutes)', failed: 'création refusée par Boxtal', pending: 'création en cours', auth: 'clés refusées par Boxtal' };
 
 // ---------- formats (français, heure de Paris) ----------
 const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -235,7 +236,8 @@ function labelSection(o) {
         ${lb.tracking.url ? `<a class="link" href="${esc(lb.tracking.url)}" target="_blank" rel="noopener noreferrer">Suivi chez le transporteur</a>` : ''}` : ''}
       ${lb.error && !lb.actions.decide ? `<p class="note">${esc(lb.error.text)}</p>` : ''}`
     : `<p class="s">Aucun bordereau. Offre prévue : ${esc(sh.offer ? `${sh.offer.carrier} (${sh.offer.code})` : '—')}.</p>`}
-    ${lb?.actions.decide ? `<p class="s">Boxtal n’a pas confirmé la demande. Rien ne sera racheté automatiquement. Cherche « ${esc(lb.external_id)} » dans les envois du compte Sandbox :</p>
+    ${lb?.actions.decide ? `<p class="s">${['restored_backup', 'ledger_mismatch'].includes(lb.error?.code) ? `${esc(lb.error.text)} Rien n’est acheté avant ta décision. Cherche ${lb.error.code === 'ledger_mismatch' && lb.error.field ? `l’envoi « ${esc(lb.error.field)} » et ` : ''}les envois « SAYLESS-${esc(o.number ? String(o.number).padStart(4, '0') : o.reference)} » dans le compte Sandbox :`
+      : `Boxtal n’a pas confirmé la demande. Rien ne sera racheté automatiquement. Cherche « ${esc(lb.external_id)} » dans les envois du compte Sandbox :`}</p>
       <label class="field"><span class="sr-only">Référence Boxtal trouvée</span><input id="boxtal-ref" data-fk="boxtal-ref" placeholder="Référence Boxtal (si l’envoi existe)" maxlength="60" autocomplete="off"></label>
       <div class="pair">${btn('label-exists', 'Il existe chez Boxtal', { cls: 'btn ghost' })}${btn('label-absent', 'Aucun envoi chez Boxtal', { cls: 'btn ghost' })}</div>` : ''}
     ${doc ? (doc.url ? `<a class="link" href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF du bordereau</a><p class="note">Lien temporaire de Boxtal, jamais enregistré ; il contient l’adresse du client.</p>`
@@ -244,7 +246,7 @@ function labelSection(o) {
     ${lb?.actions.refresh ? btn('label-refresh', 'Actualiser le suivi', { cls: 'btn ghost' }) : ''}
     ${lb?.actions.cancel ? btn('label-cancel', 'Annuler le bordereau', { cls: 'btn ghost' }) : ''}
     ${sh.can_create ? `${btn('label-create', lb ? 'Demander un nouveau bordereau Sandbox' : 'Générer le bordereau Sandbox')}
-      <p class="note">Face ID. Bordereau fictif du Sandbox : aucun achat réel. Un seul bordereau actif par commande.</p>` : ''}
+      <p class="note">${sh.restore_hold ? 'Commande restaurée depuis une sauvegarde : la demande ouvre d’abord le rapprochement avec Boxtal, sans achat. ' : ''}Face ID. Bordereau fictif du Sandbox : aucun achat réel. Un seul bordereau actif par commande.</p>` : ''}
   </div></section>`;
 }
 // Bordereau d'essai (écran Expéditions) : mêmes informations et actions qu'un bordereau de commande.
@@ -269,7 +271,8 @@ function testLabelCard(lb) {
 }
 const LABEL_RESULTS = { created: 'Bordereau Sandbox créé.', already_created: 'Un bordereau existe déjà pour cette commande.', in_progress: 'Une demande est déjà en cours pour cette commande.',
   uncertain: 'Boxtal n’a pas répondu : bordereau à vérifier, rien ne sera racheté automatiquement.', rejected: 'Boxtal a refusé la demande : rien n’a été acheté.',
-  failed: 'Bordereau non créé : rien n’a été acheté.', cancelled: 'Bordereau annulé.', refused: 'Annulation refusée par Boxtal.' };
+  failed: 'Bordereau non créé : rien n’a été acheté.', cancelled: 'Bordereau annulé.', refused: 'Annulation refusée par Boxtal.',
+  held: 'Commande à rapprocher avec Boxtal (base restaurée ou revenue en arrière) : rien n’a été acheté. Décide après recherche dans Boxtal.' };
 
 // En-tête de la maquette : titre dans la barre pour les onglets, lien de retour sinon.
 function header(title, { back = null, right = '' } = {}) {
@@ -741,6 +744,8 @@ const screens = {
             ${(d.subscriptions.items ?? []).filter((i) => i.state === 'active' && !i.problem && !i.secret_proven).map((i) => `<span class="s block">${esc(i.event === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi')} : retrouvé chez Boxtal, secret à confirmer par le premier webhook reçu</span>`).join('')}
             <span class="s block">${d.last_webhook_at ? `Dernier webhook reçu : ${esc(longDate(d.last_webhook_at))}` : 'Aucun webhook reçu'}</span></span>
             ${st.ready && st.webhook_secret && d.subscriptions.events.length < 2 ? btn('bx-subscribe', 'Activer', { cls: 'pill tall' }) : ''}</div>
+          ${state.bxConfirmable?.length ? `<div class="row"><span class="grow"><span class="p strong block">Création incertaine depuis plus de 10 minutes</span><span class="s block">${esc(state.bxConfirmable.map((e) => (e === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi')).join(', '))} : vérifie dans le tableau de bord du Sandbox qu’aucun abonnement n’existe pour cette adresse, puis confirme. Sinon, attends qu’il apparaisse.</span></span>
+            ${btn('bx-subscribe-confirm', 'Confirmer l’absence', { cls: 'pill tall' })}</div>` : ''}
           <div class="row"><span class="grow"><span class="p strong block">Points relais de la boutique</span><span class="s block">${d.relays.last_error ? `Dernière recherche en échec (${esc(d.relays.last_error)})` : d.relays.last_ok_at ? `Dernière recherche réussie : ${esc(longDate(d.relays.last_ok_at))}` : 'Aucune recherche encore faite par la boutique'}</span></span></div>
           <div class="row"><span class="grow"><span class="p strong block">Connexion au Sandbox</span><span class="s block">${state.bxCheck ? (state.bxCheck.ok ? 'Réponse de Boxtal reçue : clés acceptées.' : `Échec : ${esc(state.bxCheck.code)}`) : 'Lecture seule, aucune création chez Boxtal'}</span></span>
             ${st.keys ? btn('bx-check', 'Vérifier', { cls: 'pill tall' }) : ''}</div></div></section>
@@ -777,7 +782,7 @@ const screens = {
         ${sim ? `<div class="sheet">${simRow('Point relais', sim.relay)}${simRow('Domicile', sim.home)}
           ${[...sim.cheapest.relay.slice(0, 2).map((o) => ['Relais moins cher', o]), ...sim.cheapest.home.slice(0, 2).map((o) => ['Domicile moins cher', o])]
     .filter(([, o]) => o && o.code !== sim.relay?.code && o.code !== sim.home?.code).map(([t, o]) => simRow(`${t} (${o.code})`, o)).join('')}</div>
-          <p class="note">${esc(sim.count)} offre(s) dans le devis Sandbox${sim.rejected ? `, ${esc(sim.rejected)} écartée(s) (prix incomplet ou hors euros)` : ''}, ${esc(String(sim.parcel.weight_kg).replace('.', ','))} kg, ${esc(sim.from.postcode)} → ${esc(sim.to.postcode)}. Prix du Sandbox, à confirmer sur le compte réel avant toute décision.</p>` : ''}</section>
+          <p class="note">${esc(sim.count)} offre(s) dans le devis Sandbox${sim.rejected ? `, ${esc(sim.rejected)} écartée(s) (prix incomplet ou hors euros)` : ''}, ${esc(String(sim.parcel.weight_kg).replace('.', ','))} kg, ${esc(sim.from.postcode)} → ${esc(sim.to.postcode)}. Prix du Sandbox, à confirmer sur le compte réel avant toute décision.${sim.quote_keys === 'v1' ? ' Devis v1 avec ses clés dédiées.' : ' Devis v1 avec les clés de l’application v3 : compatibilité à confirmer en Sandbox.'}</p>` : ''}</section>
     </div>`;
   },
 
@@ -916,7 +921,8 @@ async function guarded(fn) {
     if (error.code === 'unauthenticated') { state.busy = false; return refreshSession(); }
     if (error.code === 'stale_revision') await load('inventory');
     if (error.code === 'stepup_required') stepupUntil = 0;
-    set({ error: error.code, readinessDetail: error.extra?.checks ?? null });
+    const code = error.code === 'not_configured' && error.extra?.reason === 'ledger_missing' ? 'ledger_missing' : error.code;
+    set({ error: code, readinessDetail: error.extra?.checks ?? null });
   } finally {
     set({ busy: false });
   }
@@ -972,6 +978,22 @@ function pushTestText(r) {
 }
 
 // ---------- actions ----------
+// Abonnements aux webhooks : état réel affiché après chaque essai ; une création incertaine depuis la
+// quarantaine propose la confirmation d'absence (problèmes « confirmable » renvoyés par le serveur).
+async function subscribe(body) {
+  try {
+    const r = await api('/api/admin/shipping/subscribe', body);
+    const later = (r.unverified ?? []).map((e) => (e === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi'));
+    set({ bxConfirmable: [], data: { ...state.data, shipping: r.overview },
+      notice: `Suivi automatique actif (${r.events.join(', ')}).${later.length ? ` Secret à confirmer par le premier webhook reçu : ${later.join(', ')}.` : ''}` });
+  } catch (error) {
+    const overview = await api('/api/admin/shipping').catch(() => null);
+    const confirmable = (error.extra?.problems ?? []).filter((p) => p.confirmable).map((p) => p.event);
+    set({ bxConfirmable: confirmable, ...(overview ? { data: { ...state.data, shipping: overview } } : {}) });
+    throw error;
+  }
+}
+
 const actions = {
   'go-recover': (el, event) => { event?.preventDefault(); set({ screen: 'recover', error: null }); },
   'go-login': () => { set({ screen: 'login', error: null, recoverOptions: null }); refreshSession(); },
@@ -1223,18 +1245,9 @@ const actions = {
     return sensitive(async () => { set({ data: { ...state.data, shipping: await api('/api/admin/shipping/settings', { mode }) }, notice: mode === 'sandbox' ? 'Boxtal Sandbox activé : bordereaux fictifs uniquement.' : 'Boxtal coupé.' }); });
   },
   'bx-check': () => guarded(async () => { set({ bxCheck: await api('/api/admin/shipping/check', {}) }); }),
-  'bx-subscribe': () => sensitive(async () => {
-    try {
-      const r = await api('/api/admin/shipping/subscribe', {});
-      const later = (r.unverified ?? []).map((e) => (e === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi'));
-      set({ data: { ...state.data, shipping: r.overview }, notice: `Suivi automatique actif (${r.events.join(', ')}).${later.length ? ` Secret à confirmer par le premier webhook reçu : ${later.join(', ')}.` : ''}` });
-    } catch (error) {
-      // État réel des abonnements affiché, puis le message de l'échec.
-      const overview = await api('/api/admin/shipping').catch(() => null);
-      if (overview) set({ data: { ...state.data, shipping: overview } });
-      throw error;
-    }
-  }),
+  'bx-subscribe': () => sensitive(() => subscribe({})),
+  // Après la quarantaine, le fondateur confirme qu'aucun abonnement n'existe dans Boxtal (Face ID).
+  'bx-subscribe-confirm': () => sensitive(() => subscribe({ confirm_absent: state.bxConfirmable ?? [] })),
   'bx-save-offers': () => {
     const num = (id) => Number(value(id).replace(',', '.'));
     const body = { offer_relay: value('bx-relay'), offer_home: value('bx-home'), label_format: value('bx-format'),

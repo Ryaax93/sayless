@@ -81,6 +81,9 @@ jobs:
       - name: Contre-audit Boxtal de Work (c9bbf2b, seize contrôles dont les dix critères BX-R)
         if: ${{ !cancelled() }}
         run: npm run test:review:boxtal
+      - name: Second contre-audit Boxtal de Work (43976e5, quatre contrôles d’intégrité et critères BX2-R1, BX2-R2)
+        if: ${{ !cancelled() }}
+        run: npm run test:review:boxtal2
       - name: Transport D1 strict (130 réponses de webhook, aucune erreur locale)
         if: ${{ !cancelled() }}
         run: npm run test:review:d1

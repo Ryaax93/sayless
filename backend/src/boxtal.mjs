@@ -11,7 +11,11 @@
 // possible depuis ce code.
 //
 // Authentification Basic avec la clé d'accès et la clé secrète de l'application API v3 du compte
-// Sandbox (acceptée par la v3 et par le devis v1). Les clés ne sont jamais journalisées, renvoyées
+// Sandbox : confirmée pour la v3 par la documentation officielle. Pour le devis v1, leur réutilisation
+// reste une HYPOTHÈSE tant qu'un essai réel en Sandbox ne l'a pas montrée ; des clés v1 dédiées
+// (BOXTAL_SANDBOX_V1_ACCESS_KEY, BOXTAL_SANDBOX_V1_SECRET_KEY) servent au seul devis si elles sont
+// saisies, sinon les clés v3 sont tentées. Jamais de clé de production pour contourner un refus.
+// Les clés ne sont jamais journalisées, renvoyées
 // au navigateur, ni placées dans une adresse. Les messages de Boxtal ne sont jamais relayés tels
 // quels : seuls le statut HTTP, un code d'erreur court et le nom du champ en cause sont gardés.
 export const SANDBOX = Object.freeze({ api: 'https://api.boxtal.build', quote: 'https://test.envoimoinscher.com/api/v1' });
@@ -73,6 +77,15 @@ export function boxtalKeys(env) {
   const access = typeof env?.BOXTAL_SANDBOX_ACCESS_KEY === 'string' ? env.BOXTAL_SANDBOX_ACCESS_KEY.trim() : '';
   const secret = typeof env?.BOXTAL_SANDBOX_SECRET_KEY === 'string' ? env.BOXTAL_SANDBOX_SECRET_KEY.trim() : '';
   return KEY.test(access) && KEY.test(secret) ? { access, secret } : null;
+}
+// Clés du devis v1 : dédiées si saisies (les deux, valides), sinon les clés v3 (compatibilité non
+// démontrée : à vérifier en Sandbox). `source` : « v1 » ou « v3 », affiché dans la simulation.
+export function quoteKeys(env) {
+  const access = typeof env?.BOXTAL_SANDBOX_V1_ACCESS_KEY === 'string' ? env.BOXTAL_SANDBOX_V1_ACCESS_KEY.trim() : '';
+  const secret = typeof env?.BOXTAL_SANDBOX_V1_SECRET_KEY === 'string' ? env.BOXTAL_SANDBOX_V1_SECRET_KEY.trim() : '';
+  if (KEY.test(access) && KEY.test(secret)) return { access, secret, source: 'v1' };
+  const v3 = boxtalKeys(env);
+  return v3 ? { ...v3, source: 'v3' } : null;
 }
 
 // État de Boxtal pour cette invocation : réglage du fondateur (D1) + clés présentes + environnement.
@@ -137,6 +150,8 @@ export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) 
   const keys = boxtalKeys(env);
   if (!keys) return null;
   const authorization = `Basic ${btoa(`${keys.access}:${keys.secret}`)}`;
+  const quote = quoteKeys(env);
+  const quoteAuthorization = `Basic ${btoa(`${quote.access}:${quote.secret}`)}`;
 
   async function call(method, path, { query = null, body = null, base = SANDBOX.api, accept = 'application/json', timeout = timeoutMs } = {}) {
     const params = new URLSearchParams();
@@ -150,7 +165,7 @@ export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) 
     try {
       // Aucune redirection suivie : une autre adresse ne recevrait jamais les clés.
       response = await transport(url, { method, signal: AbortSignal.timeout(timeout), redirect: 'manual',
-        headers: { Authorization: authorization, Accept: accept, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { Authorization: base === SANDBOX.quote ? quoteAuthorization : authorization, Accept: accept, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined });
     } catch (cause) {
       // Budget de l'invocation épuisé avant l'envoi : la requête n'est jamais partie (issue certaine).
@@ -253,7 +268,9 @@ export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) 
     async check() {
       return content(await call('GET', '/shipping/v3.1/content-category', { timeout: 6000, query: { language: 'fr' } })).length;
     },
-    // Devis v1 (XML) : tous les transporteurs pour un colis, d'un code postal à un autre.
+    // Devis v1 (XML) : tous les transporteurs pour un colis, d'un code postal à un autre. Clés v1
+    // dédiées si saisies, sinon clés v3 (compatibilité à vérifier en Sandbox).
+    quoteKeys: quote.source,
     async quote(query) {
       return parseQuote(await call('GET', '/cotation', { base: SANDBOX.quote, accept: 'application/xml', query, timeout: 8000 }));
     },

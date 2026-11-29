@@ -10,7 +10,8 @@ Sandbox uniquement. Aucun déploiement, aucune fusion, aucun achat d'étiquette,
 - Corrections dans le périmètre de Claude : backend, base (migration additive **0013**), STUDIO.
 - Neuf scénarios complémentaires, **BC01 à BC09** (`tests/backend/boxtal-corrections.test.mjs`), couvrent les cas que Work demandait de vérifier en plus des dix critères.
 - Les seize contrôles de Work tournent désormais en CI Linux et Windows (`npm run test:review:boxtal`) et dans le bloc A de vérification.
-- **Windows :** la cause la plus probable des `ECONNRESET` est la file d'attente des connexions TCP de Windows, dépassée par le banc d'essai. Correction dans le banc seulement ; scénarios, erreurs et assertions intacts. À confirmer sur ton PC (section 10).
+- **Windows :** la cause la plus probable des `ECONNRESET` est la file d'attente des connexions TCP de Windows, dépassée par le banc d'essai. Correction dans le banc seulement ; scénarios, erreurs et assertions intacts. **Confirmé sur ton PC le 29 novembre** (bloc A sur `fb52dad` : 357/357, aucune erreur D1 ; section 10).
+- **Suite :** le second contre-audit de Work (NO GO, BX2-R1 et BX2-R2) est corrigé dans [`CORRECTIONS-BOXTAL-2-CLAUDE.md`](CORRECTIONS-BOXTAL-2-CLAUDE.md).
 
 | ID | Défaut reproduit par Work | Correction | Preuves |
 | --- | --- | --- | --- |
@@ -160,7 +161,9 @@ Un simple redéploiement sur les mêmes D1 et KV ne rembobine rien : la barrièr
 
 Diagnostic : `SAYLESS_D1_SLOTS=0` rétablit l'ancien comportement (sans limite), `SAYLESS_D1_TRACE=1` affiche le pic en fin de fichier. Le code du Worker n'est pas concerné : sur Cloudflare, D1 ne passe pas par ces connexions locales.
 
-Sous Windows, la CI (4 processeurs, trois fichiers en parallèle) passe toutes les suites. Un diagnostic temporaire y compare le banc sans limite et avec limite, sept fichiers en parallèle comme sur ton PC : résultats sur la PR nº 1. La preuve décisive reste le bloc A sur ton PC.
+Sous Windows, la CI (4 processeurs, trois fichiers en parallèle) passe toutes les suites. Un diagnostic temporaire y a comparé le banc sans limite et avec limite, sept fichiers en parallèle comme sur ton PC : l'erreur n'y est pas apparue, dans aucun des deux cas.
+
+**Ton PC, 29 novembre (bloc A sur `fb52dad`, copie neuve, SHA contrôlé) :** 357/357 tests, 13 vérifications commerciales, `npm audit` à 0, aucun journal D1 ; t01 en 66,6 s et t02 en 68,1 s, réussis ; `test:backend` 166/166 en 189 s ; D1-W1 : 26 achats, 274 refus, 130 webhooks en 200, aucune erreur de transport. La cause exacte des anciennes erreurs reste une explication étayée, pas une mesure directe (Work, second contre-audit).
 
 Durées : sur la même machine, en alternant, l'ancien code (`441901c`) et le nouveau donnent t01 en 40 à 41 s et t02 en 83 à 89 s, soit 2 à 4 % d'écart au total. La suite backend dure ici 575 s au lieu de 358 s la veille : la machine de test a changé entre-temps, et l'ancien code y est aussi lent.
 
@@ -198,12 +201,12 @@ Diagnostics des critères de Work après correction :
 | BX-R6 | 1 notification pour l'incident sans date relu |
 | BX-R7 | `in_progress`, 1 seul achat chez le fournisseur simulé |
 
-Budget de l'offre gratuite : webhook de suivi « expédié » 7 requêtes D1 et aucun appel externe (B17) ; relève : 3 colis par passage, budgétés (B12). Migrations : 0013 sur une base 0012 peuplée, lignes conservées et Boxtal coupé (BC09) ; 0012 interrompue sans demi-migration (BX-A4) ; vrai Wrangler local, seconde application sans effet (BX-A6, BC09). Restaurations : D06, BX-A3, BC07.
+Budget de l'offre gratuite : webhook de suivi « expédié » 7 requêtes D1 et aucun appel externe (B17) ; relève : 3 colis par passage, budgétés (B12). Migrations : 0013 sur une base 0012 peuplée, lignes conservées et mode de Boxtal conservé (coupé reste coupé, BC09 ; un Sandbox déjà actif le reste, BX2-A1 ; formulation corrigée le 30 novembre) ; 0012 interrompue sans demi-migration (BX-A4) ; vrai Wrangler local, seconde application sans effet (BX-A6, BC09). Restaurations : D06, BX-A3, BC07.
 
 ## 12. Ce qui n'est pas prouvé
 
 - Le vrai Sandbox Boxtal : authentification, cotation v1 avec les clés v3, éligibilité de Chrono2ShopDirect (réservée aux expéditeurs professionnels d'après la liste officielle), forme réelle des réponses et des webhooks, encodage de la signature, état réel des abonnements, rapprochement par identifiant externe.
-- Les résultats sur ton PC (section 10) et le temps de calcul hébergé.
+- Le temps de calcul hébergé. (Les résultats sur ton PC sont venus depuis : section 10.)
 - L'acquittement d'un webhook en moins de 2 secondes sur Cloudflare.
 - Les valeurs du colis : 1 kg et 35 × 28 × 6 cm par défaut, alors que tu as déclaré un sachet 55 × 45 cm, environ 711 / 821 / 872 g (S / M / L), 10 cm d'épaisseur estimés. À confirmer dans STUDIO avant d'interpréter une simulation.
 - Le libellé « Colissimo à domicile » de la boutique, alors que l'offre domicile par défaut est Mondial Relay : à harmoniser par Work.

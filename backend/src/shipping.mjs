@@ -8,9 +8,15 @@
 // - Une réponse perdue (réseau, délai, 5xx…) laisse le bordereau « à vérifier » : il n'est JAMAIS
 //   racheté automatiquement. Il est tranché par un webhook Boxtal portant son identifiant externe, ou
 //   par le fondateur sous Face ID après contrôle dans Boxtal.
-// - Aucune donnée de client dans les tables, les journaux, Discord ou l'iPhone : les coordonnées sont
-//   déchiffrées en mémoire au moment du bordereau seulement. Le bordereau (PDF) n'est ni stocké ni
-//   mis en cache : son lien est demandé à Boxtal à chaque ouverture, sous Face ID.
+// - Coordonnées du client jamais en clair dans les tables, les journaux, Discord ou l'iPhone : elles
+//   sont déchiffrées en mémoire au moment du bordereau seulement. Le bordereau (PDF) n'est ni stocké
+//   ni mis en cache : son lien est demandé à Boxtal à chaque ouverture, sous Face ID. Le lien de suivi
+//   du transporteur, lui, n'est pas anonyme (numéro de colis, parfois code postal) : gardé en clair
+//   dans le bordereau et l'étape « expédiée », comme donnée liée à la commande ; jamais envoyé à
+//   Discord ni à l'iPhone (docs/BOXTAL.md, section 5).
+// - Restauration d'une copie ou retour arrière de la base : toutes les commandes de la copie sont
+//   retenues, et un registre hors base (KV) note chaque tentative d'achat ; aucun bordereau avant ta
+//   décision (restoreShippingBarrier, requestLabel).
 // - Chaque transition d'un bordereau est écrite avec ses suites (journal, étapes de commande, e-mail,
 //   notifications) dans UN lot D1 : tout ou rien (transition() ci-dessous). Le suivi n'avance que
 //   vers un état plus récent ; un état final ne change plus (applyTracking).
@@ -189,10 +195,13 @@ const ERROR_TEXTS = {
   founder_absent: 'Absent chez Boxtal selon ta vérification : un nouveau bordereau peut être demandé.',
   exists_after_all: 'Boxtal a confirmé ce bordereau alors qu’un autre est actif : annule l’un des deux dans Boxtal.',
   cancel_refused: 'Annulation refusée par Boxtal (colis peut-être déjà déposé).',
-  restored_backup: 'Base restaurée depuis une sauvegarde : un bordereau a peut-être été acheté après la copie. Cherche le numéro de la commande dans Boxtal (Sandbox), puis décide.',
+  restored_backup: 'Base restaurée depuis une sauvegarde : un bordereau a peut-être été acheté après la copie.',
+  ledger_mismatch: 'Un achat noté hors base est inconnu de la base : elle est revenue en arrière (Time Travel, base remplacée ou commande recréée).',
+  ledger_unavailable: 'Registre hors base (KV) indisponible : rien n’a été envoyé à Boxtal, réessaie.',
 };
 export function labelErrorText(code, field) {
   if (!code) return null;
+  if (code === 'ledger_mismatch' && field) return `${ERROR_TEXTS[code]} Référence notée : « ${field} ».`;
   if (ERROR_TEXTS[code]) return ERROR_TEXTS[code];
   return field ? `Boxtal refuse la demande (champ « ${field} », code ${code}).` : `Boxtal refuse la demande (code ${code}).`;
 }
@@ -224,8 +233,10 @@ export async function orderShipping(env, order, settings) {
   const payable = ['paid', 'partially_refunded'].includes(order.status);
   const method = order.shipping_method ?? 'home';
   const offer = method === 'relay' ? parseRelayId(order.relay_id)?.offer ?? null : settings.boxtal_offer_home;
+  // Retenue de restauration : la demande de bordereau pose un bordereau « à vérifier », sans achat.
+  const held = Boolean(await one(env.db, `SELECT 1 AS held FROM shipping_restore_holds WHERE order_id = ? AND state = 'pending'`, order.id));
   return { boxtal: { ready: status.ready, mode: status.mode, reason: status.reason }, label: labelView(row, { boxtalReady: status.ready }),
-    offer: offer ? { code: offer, carrier: carrierName(offer) } : null,
+    offer: offer ? { code: offer, carrier: carrierName(offer) } : null, restore_hold: held,
     can_create: status.ready && payable && !active && Boolean(offer) && (method !== 'relay' || Boolean(parseRelayId(order.relay_id))) };
 }
 
@@ -290,7 +301,7 @@ const orderOf = (db, label) => (label.order_id ? one(db, 'SELECT * FROM orders W
 const subject = (order) => (order ? `commande ${orderName(order)}` : 'bordereau d’essai');
 
 const KINDS = { created: 'label_created', rejected: 'label_rejected', uncertain: 'label_uncertain', cancelled: 'label_cancelled',
-  ready: 'label_ready', recovered: 'label_recovered', duplicate: 'label_duplicate', auth: 'boxtal_auth' };
+  ready: 'label_ready', recovered: 'label_recovered', duplicate: 'label_duplicate', auth: 'boxtal_auth', held: 'label_uncertain' };
 function noticeOf(deps, what, label, order, extra = '') {
   const about = subject(order);
   const carrier = carrierName(label.offer);
@@ -298,13 +309,15 @@ function noticeOf(deps, what, label, order, extra = '') {
     created: ['info', `Bordereau Sandbox créé : ${about}`, `${carrier}${label.price_ht_cents !== null && label.price_ht_cents !== undefined ? `, ${(label.price_ht_cents / 100).toFixed(2).replace('.', ',')} € HT` : ''}. Bordereau fictif, aucun achat réel.`],
     rejected: ['warning', `Bordereau refusé par Boxtal : ${about}`, `${extra} Rien n’a été acheté.`],
     uncertain: ['critical', `Bordereau à vérifier : ${about}`, 'Réponse de Boxtal perdue. Rien ne sera racheté automatiquement : vérifie dans Boxtal (Sandbox), puis décide dans STUDIO.'],
+    held: ['critical', `Bordereau à vérifier : ${about}`, 'Base restaurée ou revenue en arrière : un bordereau a peut-être déjà été acheté pour cette commande. Rien n’est acheté : ouvre la commande dans STUDIO, cherche dans Boxtal (Sandbox) les références indiquées, puis décide.'],
     cancelled: ['info', `Bordereau annulé : ${about}`, `${carrier}. Un nouveau bordereau peut être demandé.`],
     ready: ['info', `Bordereau prêt à imprimer : ${about}`, `${carrier} (Sandbox). À ouvrir dans STUDIO.`],
     recovered: ['info', `Bordereau retrouvé : ${about}`, 'Boxtal a confirmé la commande d’expédition dont la réponse avait été perdue. Aucun second achat.'],
     duplicate: ['critical', `Deux bordereaux : ${about}`, 'Boxtal a confirmé un bordereau déclaré absent alors qu’un autre est actif : annule l’un des deux dans Boxtal.'],
     auth: ['critical', 'Clés Boxtal Sandbox refusées', 'Boxtal refuse les clés de l’application API v3. Bordereaux et suivi suspendus jusqu’à leur correction.'],
   }[what];
-  const ref = what === 'auth' ? `boxtal:${new Date(deps.now() * 1000).toISOString().slice(0, 10)}` : `${label.id}${what === 'uncertain' ? `:${label.attempt}` : ''}`;
+  const ref = what === 'auth' ? `boxtal:${new Date(deps.now() * 1000).toISOString().slice(0, 10)}`
+    : `${label.id}${what === 'uncertain' ? `:${label.attempt}` : what === 'held' ? ':held' : ''}`;
   return { kind: KINDS[what], ref, level: t[0], title: t[1], body: t[2] };
 }
 const say = (deps, what, label, order, extra = '') => deps.notify(noticeOf(deps, what, label, order, extra));
@@ -376,6 +389,79 @@ async function preconditions(env, deps) {
   return { settings, sender, parcel };
 }
 
+// ---------- registre hors D1 des achats de bordereaux ----------
+// Protection hors de la base (retour arrière par le Time Travel de Cloudflare, base remplacée ou
+// restaurée) : chaque tentative d'achat d'un bordereau de commande est notée dans le KV `BACKUPS`
+// AVANT l'appel à Boxtal, sous deux clés : la commande (ledger/label/<commande>) et, quand elle en a
+// une, la vente Stripe (ledger/sale/<session>). La seconde couvre une commande absente de la base
+// revenue en arrière puis recréée sous un autre identifiant par le rejeu du paiement (lien 1.0,
+// import). Ni coordonnées ni lien de suivi : identifiant et référence du bordereau, instant. À la
+// demande suivante, une tentative notée que la base ne connaît pas prouve un retour arrière :
+// bordereau « à vérifier » (ledger_mismatch), jamais un second achat ; ta décision sous Face ID le
+// tranche et met le registre à jour. KV illisible ou écriture refusée : aucun achat (échec sûr).
+// Registre obligatoire hors des bancs d'essai (ENVIRONMENT « test ») : sans liaison KV, aucun achat.
+const SALE_KEY = /^[A-Za-z0-9_:-]{6,200}$/;
+const ledgerKeys = (order) => [`ledger/label/${order.id}`, ...(SALE_KEY.test(order.stripe_session_id ?? '') ? [`ledger/sale/${order.stripe_session_id}`] : [])];
+const ledgerOf = (env) => (env.BACKUPS && typeof env.BACKUPS.get === 'function' && typeof env.BACKUPS.put === 'function' ? env.BACKUPS : null);
+export const ledgerRequired = (env) => env.ENVIRONMENT !== 'test';
+async function ledgerRead(env, order) {
+  const kv = ledgerOf(env);
+  if (!kv) return ledgerRequired(env) ? { ok: false, missing: true, entries: [] } : { ok: true, entries: [] };
+  try {
+    const entries = [];
+    for (const key of ledgerKeys(order)) {
+      const raw = await kv.get(key);
+      if (raw === null || raw === undefined) continue;
+      const entry = JSON.parse(raw);
+      if (typeof entry?.label !== 'string') return { ok: false, entries: [] };
+      entries.push(entry);
+    }
+    return { ok: true, entries };
+  } catch {
+    return { ok: false, entries: [] };
+  }
+}
+async function ledgerWrite(env, order, label, now) {
+  const kv = ledgerOf(env);
+  if (!kv) return !ledgerRequired(env);
+  try {
+    const value = JSON.stringify({ v: 1, label: label.id, external: label.external_id, at: now });
+    for (const key of ledgerKeys(order)) await kv.put(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Commande retenue (restauration, BX2-R1) ou tentative notée hors base et inconnue de la base
+// (retour arrière) : bordereau « à vérifier », aucun appel à Boxtal ; décision du fondateur.
+async function holdLabel(env, deps, { order, method, offer, point, actor, code, hint = null }) {
+  const { db } = env;
+  const now = deps.now();
+  const id = uuid();
+  // Référence de la tentative notée hors base (à chercher dans Boxtal), sans coordonnées.
+  const noted = typeof hint === 'string' && /^[A-Za-z0-9_-]{4,80}$/.test(hint) ? hint : null;
+  const insert = sql(db, `INSERT INTO shipping_labels (id, order_id, purpose, attempt, external_id, mode, method, offer, pickup_point, state, error_code, error_field, requested_at, updated_at)
+    SELECT ?, ?, 'order', (SELECT COALESCE(MAX(attempt), 0) + 1 FROM shipping_labels WHERE order_id = ?), ?, 'sandbox', ?, ?, ?, 'uncertain', ?, ?, ?, ?`,
+  id, order.id, order.id, `${code === 'restored_backup' ? 'RESTAURATION' : 'REGISTRE'}-${orderName(order)}-${randomCode(6)}`, method, offer, point, code, noted, now, now);
+  const when = { sql: 'EXISTS (SELECT 1 FROM shipping_labels WHERE id = ?)', binds: [id] };
+  const notice = noticeOf(deps, 'held', { id, offer }, order);
+  const inBatch = typeof deps.notify?.statements === 'function';
+  const statements = [insert, auditIf(db, when, now, actor, 'label_held', orderName(order), code),
+    ...(inBatch ? await deps.notify.statements([{ ...notice, when }]) : [])];
+  try {
+    await batch(db, statements);
+  } catch (error) {
+    if (error.dbCode === 'unique_failed') {
+      const current = await latestLabel(db, order.id);
+      return { result: current?.state === 'created' ? 'already_created' : 'in_progress', label: labelView(current, { boxtalReady: true }) };
+    }
+    throw error;
+  }
+  if (!inBatch) await deps.notify(notice);
+  return { result: 'held', label: labelView(await labelById(db, id), { boxtalReady: true }) };
+}
+
 // Demande d'un bordereau Sandbox pour une commande (STUDIO, Face ID).
 export async function requestLabel(env, deps, { orderId, actor = 'fondateur' }) {
   const { db } = env;
@@ -388,15 +474,25 @@ export async function requestLabel(env, deps, { orderId, actor = 'fondateur' }) 
   if (method === 'relay' && !relay) throw fail('shipping_not_ready', { field: 'relay', reason: 'relay_not_boxtal' });
   const offer = relay ? relay.offer : settings.boxtal_offer_home;
   if (!OFFER.test(offer ?? '')) throw fail('shipping_not_ready', { field: 'offer' });
+  const point = relay?.code ?? null;
+  // Registre hors D1 : chaque tentative notée (commande, vente Stripe) doit exister dans la base.
+  const ledger = await ledgerRead(env, order);
+  if (ledger.missing) throw fail('not_configured', { reason: 'ledger_missing' });
+  if (!ledger.ok) throw fail('service_unavailable', { reason: 'ledger' });
+  for (const entry of ledger.entries) {
+    if (!(await labelById(db, entry.label))) return holdLabel(env, deps, { order, method, offer, point, actor, code: 'ledger_mismatch', hint: entry.external });
+  }
   const now = deps.now();
   const id = uuid();
   const externalId = `SAYLESS-${orderName(order)}-${randomCode(4)}`;
+  // Réservation du bordereau, refusée par la base si la commande est retenue après une restauration.
+  const free = `NOT EXISTS (SELECT 1 FROM shipping_restore_holds h WHERE h.order_id = o.id AND h.state = 'pending')`;
   let claim;
   try {
     claim = await batch(db, [
       sql(db, `INSERT INTO shipping_labels (id, order_id, purpose, attempt, external_id, mode, method, offer, pickup_point, state, requested_at, updated_at)
         SELECT ?, o.id, 'order', (SELECT COALESCE(MAX(attempt), 0) + 1 FROM shipping_labels WHERE order_id = o.id), ?, 'sandbox', ?, ?, ?, 'requesting', ?, ?
-        FROM orders o WHERE o.id = ? AND o.status IN ('paid', 'partially_refunded')`, id, externalId, method, offer, relay?.code ?? null, now, now, orderId),
+        FROM orders o WHERE o.id = ? AND o.status IN ('paid', 'partially_refunded') AND ${free}`, id, externalId, method, offer, point, now, now, orderId),
       sql(db, `INSERT INTO shipments (order_id, method, label_status, attempts, updated_at)
         SELECT ?, ?, 'pending', 1, ? WHERE EXISTS (SELECT 1 FROM shipping_labels WHERE id = ?)
         ON CONFLICT (order_id) DO UPDATE SET label_status = 'pending', attempts = shipments.attempts + 1, updated_at = excluded.updated_at`,
@@ -411,7 +507,11 @@ export async function requestLabel(env, deps, { orderId, actor = 'fondateur' }) 
     }
     throw error;
   }
-  if (!claim[0].meta.changes) throw fail('order_not_shippable');
+  if (!claim[0].meta.changes) {
+    const held = await one(db, `SELECT 1 AS held FROM shipping_restore_holds WHERE order_id = ? AND state = 'pending'`, orderId);
+    if (held) return holdLabel(env, deps, { order, method, offer, point, actor, code: 'restored_backup' });
+    throw fail('order_not_shippable');
+  }
   const label = await labelById(db, id);
   // Coordonnées : déchiffrées en mémoire pour ce seul appel.
   let body;
@@ -424,11 +524,19 @@ export async function requestLabel(env, deps, { orderId, actor = 'fondateur' }) 
   } catch (error) {
     // Rien n'a été envoyé à Boxtal : échec sûr, un nouveau bordereau peut être demandé après correction.
     const code = typeof error?.code === 'string' && ERROR_TEXTS[error.code] ? error.code : 'contact_missing';
-    await batch(db, [labelSet(db, id, { state: 'failed', error_code: code, error_field: null }, `state = 'requesting'`, now), shipmentFreed(db, orderId, now),
-      audit(db, now, actor, 'label_failed', orderName(order), code)]);
-    return { result: 'failed', label: labelView(await labelById(db, id), { boxtalReady: true }) };
+    return labelNotSent(env, deps, { label, order, code, actor });
   }
+  // Tentative notée hors base AVANT l'appel : sans registre, aucun achat.
+  if (!(await ledgerWrite(env, order, label, now))) return labelNotSent(env, deps, { label, order, code: 'ledger_unavailable', actor });
   return submitLabel(env, deps, { label, order, body, actor });
+}
+// Rien n'a été envoyé à Boxtal : bordereau en échec sûr, un nouveau peut être demandé.
+async function labelNotSent(env, deps, { label, order, code, actor }) {
+  const { db } = env;
+  const now = deps.now();
+  await batch(db, [labelSet(db, label.id, { state: 'failed', error_code: code, error_field: null }, `state = 'requesting'`, now), shipmentFreed(db, label.order_id, now),
+    audit(db, now, actor, 'label_failed', orderName(order), code)]);
+  return { result: 'failed', label: labelView(await labelById(db, label.id), { boxtalReady: true }) };
 }
 
 // Bordereau d'essai du Sandbox (écran Expéditions, Face ID) : sans commande, de l'expéditeur vers
@@ -519,7 +627,9 @@ export async function labelFor(db, { orderId = null, labelId = null, state = nul
 }
 
 // Décision du fondateur sur un bordereau « à vérifier » (Face ID), après contrôle dans Boxtal :
-// « exists » avec la référence Boxtal (vérifiée par une lecture chez Boxtal), ou « absent ».
+// « exists » avec la référence Boxtal (vérifiée par une lecture chez Boxtal), ou « absent ». La
+// décision lève aussi la retenue de restauration de la commande (même lot) et met à jour le registre
+// hors base : le fondateur a cherché la commande dans Boxtal.
 export async function decideLabel(env, deps, { orderId = null, labelId = null, decision, boxtalRef = null, actor = 'fondateur' }) {
   const { db } = env;
   const label = await labelFor(db, { orderId, labelId, state: 'uncertain' });
@@ -527,11 +637,18 @@ export async function decideLabel(env, deps, { orderId = null, labelId = null, d
   const order = await orderOf(db, label);
   const target = order ? orderName(order) : label.external_id;
   const now = deps.now();
+  const release = (when, at, value) => (label.order_id ? [sql(db, `UPDATE shipping_restore_holds SET state = 'cleared', decision = ?, decided_at = ?, actor = ?
+    WHERE order_id = ? AND state = 'pending' AND ${when.sql}`, value, at, actor, label.order_id, ...when.binds)] : []);
+  const settle = async () => {
+    if (order) await ledgerWrite(env, order, label, now); // échec : la demande suivante redemandera une décision
+    return labelView(await labelById(db, label.id), { boxtalReady: true });
+  };
   if (decision === 'absent') {
     const { applied } = await transition(env, deps, { label, set: { state: 'failed', error_code: 'founder_absent', decided_at: now }, guard: `state = 'uncertain'`,
-      after: (when, at) => [...(label.order_id ? [shipmentFreed(db, label.order_id, at)] : []), auditIf(db, when, at, actor, 'label_decided', target, 'absent')] });
+      after: (when, at) => [...(label.order_id ? [shipmentFreed(db, label.order_id, at)] : []), ...release(when, at, 'absent'),
+        auditIf(db, when, at, actor, 'label_decided', target, 'absent')] });
     if (!applied) throw fail('label_not_uncertain');
-    return labelView(await labelById(db, label.id), { boxtalReady: true });
+    return settle();
   }
   if (decision !== 'exists' || typeof boxtalRef !== 'string' || !/^[A-Za-z0-9_-]{4,60}$/.test(boxtalRef.trim())) throw fail('invalid_request', { field: 'boxtal_ref' });
   await boxtalReady(env, deps); // relecture chez Boxtal : interdite quand Boxtal est coupé
@@ -546,13 +663,14 @@ export async function decideLabel(env, deps, { orderId = null, labelId = null, d
   try {
     const { applied } = await transition(env, deps, { label, set: { state: 'created', boxtal_id: found.id, boxtal_status: found.status, price_ht_cents: found.price_ht_cents,
       error_code: null, decided_at: now }, guard: `state = 'uncertain'`,
-    after: (when, at) => [...(label.order_id ? [shipmentBought(db, label.order_id, found.id, at)] : []), auditIf(db, when, at, actor, 'label_decided', target, `exists ${found.id}`)] });
+    after: (when, at) => [...(label.order_id ? [shipmentBought(db, label.order_id, found.id, at)] : []), ...release(when, at, 'exists'),
+      auditIf(db, when, at, actor, 'label_decided', target, `exists ${found.id}`)] });
     if (!applied) throw fail('label_not_uncertain');
   } catch (error) {
     if (error.dbCode === 'unique_failed') throw fail('invalid_request', { field: 'boxtal_ref' });
     throw error;
   }
-  return labelView(await labelById(db, label.id), { boxtalReady: true });
+  return settle();
 }
 
 // Annulation avant dépôt (Face ID). Issue inconnue : reste « annulation demandée », relue chez Boxtal.
@@ -893,20 +1011,29 @@ export async function applyBoxtalEvent(env, deps, event, digest, { callbackUrl =
 // ---------- abonnements, contrôle, tarifs ----------
 export const EVENT_TYPES = ['DOCUMENT_CREATED', 'TRACKING_CHANGED'];
 export const SUBSCRIPTION_LEASE = 60; // secondes : une seule instance crée un abonnement à la fois
+export const SUBSCRIPTION_QUARANTINE = 600; // 10 min : une tentative d'issue inconnue n'est jamais reprise avant, ni sans confirmation
 const SUBSCRIPTION_PROBLEMS = ['suspended', 'secret_changed', 'duplicate', 'uncertain', 'in_progress', 'failed'];
 const SUBSCRIPTION_ERRORS = { suspended: 'subscription_suspended', secret_changed: 'subscription_secret_changed', duplicate: 'subscription_duplicate',
   uncertain: 'subscription_uncertain', in_progress: 'subscription_in_progress', failed: 'service_unavailable', auth: 'boxtal_auth' };
 
 // Abonnements aux webhooks (STUDIO, Face ID), coordonnés en base : au plus un abonnement ACTIF par
-// application (empreinte de la clé), type d'événement et adresse de rappel, même avec deux appareils
-// ou des réponses perdues. Une lecture préalable n'est pas un verrou : pour chaque type sans
-// abonnement actif, un bail est pris en base (une seule instance), la liste de Boxtal est RELUE après
-// le bail, et l'abonnement n'est créé que s'il manque toujours. Réponse perdue : « uncertain », bail
-// gardé jusqu'à son terme, puis Boxtal relu avant toute nouvelle création (aucune clé d'idempotence
-// n'est supposée chez Boxtal). Suspendu chez Boxtal, en double, ou secret du Worker changé depuis la
-// création : échec explicite, jamais un faux « actif » ni un abonnement de plus. Le secret est celui
-// du Worker, jamais affiché ; seule son empreinte est gardée.
-export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fondateur' }) {
+// application (empreinte de la clé), type d'événement et adresse de rappel, même avec deux appareils,
+// des réponses perdues ou une invocation ralentie (BX2-R2). Protocole :
+// 1. Liste de Boxtal lue ; un abonnement présent (actif, suspendu, en double) y fait foi.
+// 2. Pour un type absent, bail pris en base (une seule instance). Le bail court depuis le DÉBUT de
+//    l'invocation : une invocation ralentie en a moins, jamais plus.
+// 3. Liste relue après le bail (création faite entre-temps par une autre instance : vue).
+// 4. Juste avant l'appel, la tentative est enregistrée par une écriture conditionnelle : propriétaire
+//    du bail, bail encore valable à l'heure LUE À CET INSTANT, aucune autre tentative. Écriture sans
+//    effet (bail expiré, repris par un autre appareil) : aucun appel. Le résultat n'est écrit que sur
+//    CETTE tentative ; une ligne reprise entre-temps est relue, jamais un faux succès.
+// 5. Tentative en cours ou d'issue inconnue (réponse perdue, Worker arrêté) : jamais reprise
+//    automatiquement, même bail expiré, et sans supposer que la liste de Boxtal est à jour ni qu'il
+//    existe une clé d'idempotence. Elle est rapprochée par la liste de Boxtal (abonnement apparu :
+//    adopté) ; sinon, après la quarantaine, par ta confirmation explicite (Face ID) qu'aucun abonnement
+//    n'existe dans Boxtal, journalisée. Suspendu, en double, ou secret du Worker changé : échec
+//    explicite, jamais un faux « actif » ni un abonnement de plus. Seule l'empreinte du secret est gardée.
+export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fondateur', confirmAbsent = [] }) {
   const { db } = env;
   await boxtalReady(env, deps);
   if (typeof env.BOXTAL_WEBHOOK_SECRET !== 'string' || env.BOXTAL_WEBHOOK_SECRET.length < 32) throw fail('shipping_not_ready', { field: 'webhook_secret' });
@@ -935,20 +1062,22 @@ export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fon
     const suspended = mine.find((x) => x.status === 'SUSPENDED');
     return suspended ? { state: 'suspended', id: shortRef(suspended.id) } : { state: 'missing', id: null };
   };
-  const now = deps.now();
+  const now = deps.now(); // début de l'invocation : le bail court depuis cet instant
   const token = uuid();
+  const changed = (result) => (result?.[0]?.meta?.changes ?? 0) > 0;
   // Ligne observée dans la liste de Boxtal (abonnement présent : actif, suspendu, en double) : la liste
-  // fait foi, même pendant le bail d'une autre instance (aucune création n'en découle) ; le bail est
-  // levé. Empreinte du secret et preuve par webhook gardées si c'est le même abonnement (ou si la ligne
-  // n'en connaissait aucun : réponse de création perdue), effacées pour un autre abonnement.
+  // fait foi, même pendant le bail ou la tentative d'une autre instance (aucune création n'en découle) ;
+  // bail et tentative sont levés. Empreinte du secret et preuve par webhook gardées si c'est le même
+  // abonnement (ou si la ligne n'en connaissait aucun : réponse de création perdue), effacées sinon.
   const same = 'boxtal_subscriptions.boxtal_id IS excluded.boxtal_id OR boxtal_subscriptions.boxtal_id IS NULL';
   const observe = (type, state, id, secret = null, code = null) => sql(db, `INSERT INTO boxtal_subscriptions (app_fp, event_type, callback_url, state, boxtal_id, secret_fp, error_code, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (app_fp, event_type, callback_url) DO UPDATE SET state = excluded.state, boxtal_id = excluded.boxtal_id,
       secret_fp = CASE WHEN ${same} THEN COALESCE(boxtal_subscriptions.secret_fp, excluded.secret_fp) ELSE excluded.secret_fp END,
       verified_at = CASE WHEN ${same} THEN boxtal_subscriptions.verified_at ELSE NULL END,
-      error_code = excluded.error_code, updated_at = excluded.updated_at, lease_owner = NULL, lease_until = NULL`,
-  app, type, callbackUrl, state, id, secret, code, now);
+      error_code = excluded.error_code, updated_at = excluded.updated_at, lease_owner = NULL, lease_until = NULL, attempt_id = NULL, attempt_at = NULL`,
+  app, type, callbackUrl, state, id, secret, code, deps.now());
   const problems = [];
+  const confirmed = [];
   let provider = await list();
   let known = await rows();
   const observed = [];
@@ -961,11 +1090,37 @@ export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fon
       if (c.state !== 'active') problems.push({ event: type, code: c.state });
       continue;
     }
+    const row = known[type];
+    if (row && (row.attempt_id || row.state === 'uncertain')) {
+      // Tentative en cours ou d'issue inconnue, absente de la liste : jamais reprise automatiquement.
+      const since = row.attempt_at ?? row.updated_at ?? 0;
+      const fresh = deps.now();
+      if (fresh - since < SUBSCRIPTION_QUARANTINE) {
+        problems.push({ event: type, code: 'in_progress' });
+        continue;
+      }
+      if (!confirmAbsent.includes(type)) {
+        problems.push({ event: type, code: 'uncertain', confirmable: true });
+        continue;
+      }
+      // Quarantaine passée, liste relue sans lui, absence confirmée par le fondateur (Face ID) : la
+      // tentative est close (journalisée), puis une nouvelle peut suivre le protocole normal.
+      const closed = await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET state = 'failed', error_code = 'founder_absent', attempt_id = NULL, attempt_at = NULL,
+        lease_owner = NULL, lease_until = NULL, updated_at = ? WHERE app_fp = ? AND event_type = ? AND callback_url = ? AND attempt_id IS ? AND state = ? AND updated_at = ?`,
+      fresh, app, type, callbackUrl, row.attempt_id ?? null, row.state, row.updated_at),
+      audit(db, fresh, actor, 'boxtal_subscription_absent', type, 'confirmé absent après quarantaine')]);
+      if (!changed(closed)) {
+        problems.push({ event: type, code: 'in_progress' });
+        continue;
+      }
+      confirmed.push(type);
+    }
     const claim = await one(db, `INSERT INTO boxtal_subscriptions (app_fp, event_type, callback_url, state, lease_owner, lease_until, updated_at)
       VALUES (?, ?, ?, 'pending', ?, ?, ?) ON CONFLICT (app_fp, event_type, callback_url) DO UPDATE SET lease_owner = excluded.lease_owner,
         lease_until = excluded.lease_until, updated_at = excluded.updated_at
-      WHERE boxtal_subscriptions.lease_until IS NULL OR boxtal_subscriptions.lease_until <= ? RETURNING lease_owner`,
-    app, type, callbackUrl, token, now + SUBSCRIPTION_LEASE, now, now);
+      WHERE (boxtal_subscriptions.lease_until IS NULL OR boxtal_subscriptions.lease_until <= ?) AND boxtal_subscriptions.attempt_id IS NULL
+        AND boxtal_subscriptions.state <> 'uncertain' RETURNING lease_owner`,
+    app, type, callbackUrl, token, now + SUBSCRIPTION_LEASE, now, deps.now());
     if (claim?.lease_owner === token) claimed.push(type);
     else problems.push({ event: type, code: 'in_progress' });
   }
@@ -981,21 +1136,42 @@ export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fon
         if (c.state !== 'active') problems.push({ event: type, code: c.state });
         continue;
       }
-      const mine = `app_fp = ? AND event_type = ? AND callback_url = ? AND lease_owner = ?`;
+      // Tentative enregistrée AVANT l'appel, sous condition, avec l'heure de cet instant.
+      const attempt = uuid();
+      const at = deps.now();
+      const started = await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET state = 'pending', attempt_id = ?, attempt_at = ?, lease_until = ?, updated_at = ?
+        WHERE app_fp = ? AND event_type = ? AND callback_url = ? AND lease_owner = ? AND lease_until > ? AND attempt_id IS NULL AND state <> 'uncertain'`,
+      attempt, at, at + SUBSCRIPTION_LEASE, at, app, type, callbackUrl, token, at)]);
+      if (!changed(started)) {
+        // Bail expiré ou repris par une autre instance : cette invocation n'appelle pas Boxtal.
+        problems.push({ event: type, code: 'in_progress' });
+        continue;
+      }
+      const mine = `app_fp = ? AND event_type = ? AND callback_url = ? AND attempt_id = ?`;
       try {
         const sub = await deps.boxtal.subscribe({ eventType: type, callbackUrl, webhookSecret: env.BOXTAL_WEBHOOK_SECRET });
         created += 1;
+        const id = shortRef(sub.id);
         // Nouvel abonnement, créé avec le secret actuel : empreinte connue, aucune preuve par webhook encore.
-        await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET state = 'active', boxtal_id = ?, secret_fp = ?, verified_at = NULL, error_code = NULL,
-          lease_owner = NULL, lease_until = NULL, updated_at = ? WHERE ${mine}`, shortRef(sub.id), fp, deps.now(), app, type, callbackUrl, token)]);
+        const done = await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET state = 'active', boxtal_id = ?, secret_fp = ?, verified_at = NULL, error_code = NULL,
+          attempt_id = NULL, attempt_at = NULL, lease_owner = NULL, lease_until = NULL, updated_at = ? WHERE ${mine}`, id, fp, deps.now(), app, type, callbackUrl, attempt)]);
+        if (!changed(done)) {
+          // Ligne reprise entre-temps (abonnement observé par une autre instance) : relue, jamais un faux succès.
+          const current = (await rows())[type];
+          if (current?.state === 'active' && id && current.boxtal_id === id) {
+            await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET secret_fp = ? WHERE app_fp = ? AND event_type = ? AND callback_url = ? AND boxtal_id = ? AND secret_fp IS NULL`,
+              fp, app, type, callbackUrl, id)]);
+          } else problems.push({ event: type, code: 'duplicate' });
+        }
       } catch (error) {
         const uncertain = !(error instanceof BoxtalError) || error.kind === 'uncertain';
         const code = uncertain ? 'uncertain' : error.kind === 'auth' ? 'auth' : 'failed';
-        // Issue inconnue : bail gardé jusqu'à son terme ; Boxtal sera relu avant toute nouvelle création.
-        // L'abonnement précédent de la ligne n'existe plus chez Boxtal (relu absent) : son identité est effacée.
+        // Issue inconnue : la tentative reste enregistrée (rapprochement, jamais de reprise automatique).
+        // Refus net : tentative close, rien n'a été créé. L'abonnement précédent de la ligne n'existe plus
+        // chez Boxtal (relu absent) : son identité est effacée.
         await batch(db, [sql(db, `UPDATE boxtal_subscriptions SET state = ?, error_code = ?, boxtal_id = NULL, secret_fp = NULL, verified_at = NULL,
-          updated_at = ?${uncertain ? '' : ', lease_owner = NULL, lease_until = NULL'} WHERE ${mine}`, uncertain ? 'uncertain' : 'failed', code, deps.now(),
-        app, type, callbackUrl, token)]);
+          ${uncertain ? '' : 'attempt_id = NULL, attempt_at = NULL, '}lease_owner = NULL, lease_until = NULL, updated_at = ? WHERE ${mine}`,
+        uncertain ? 'uncertain' : 'failed', code, deps.now(), app, type, callbackUrl, attempt)]);
         problems.push({ event: type, code });
       }
     }
@@ -1003,7 +1179,7 @@ export async function ensureSubscriptions(env, deps, { callbackUrl, actor = 'fon
   const final = await rows();
   const events = EVENT_TYPES.filter((type) => final[type]?.state === 'active' && !problems.some((x) => x.event === type));
   await batch(db, [audit(db, deps.now(), actor, 'boxtal_subscriptions', callbackUrl.replace(/^https:\/\//, ''),
-    `${created} créé(s)${problems.length ? ` ; ${problems.map((x) => `${x.event}:${x.code}`).join(', ')}` : ''}`)]);
+    `${created} créé(s)${confirmed.length ? ` ; absence confirmée : ${confirmed.join(', ')}` : ''}${problems.length ? ` ; ${problems.map((x) => `${x.event}:${x.code}`).join(', ')}` : ''}`)]);
   if (problems.length) {
     const worst = problems.map((x) => x.code).sort((a, b) => SUBSCRIPTION_PROBLEMS.indexOf(a) - SUBSCRIPTION_PROBLEMS.indexOf(b))[0];
     throw fail(SUBSCRIPTION_ERRORS[worst] ?? 'service_unavailable', { created, events, problems });
@@ -1059,7 +1235,9 @@ export async function simulateRates(env, deps, { postcode, city }) {
   return { parcel, from: { postcode: sender.postcode, city: sender.city }, to: { postcode, city: destination },
     relay: view(offers.find((o) => o.code === settings.boxtal_offer_relay) ?? null), home: view(offers.find((o) => o.code === settings.boxtal_offer_home) ?? null),
     cheapest: { relay: sorted.filter((o) => o.delivery === 'PICKUP_POINT').slice(0, 3).map(view), home: sorted.filter((o) => o.delivery === 'HOME').slice(0, 3).map(view) },
-    count: offers.length, rejected: offers.rejected ?? 0, offer_codes: { relay: settings.boxtal_offer_relay, home: settings.boxtal_offer_home } };
+    count: offers.length, rejected: offers.rejected ?? 0, offer_codes: { relay: settings.boxtal_offer_relay, home: settings.boxtal_offer_home },
+    // Clés utilisées par le devis v1 : « v1 » dédiées, ou « v3 » (réutilisation non démontrée).
+    quote_keys: deps.boxtal.quoteKeys === 'v1' ? 'v1' : 'v3' };
 }
 
 // ---------- écran Expéditions de STUDIO ----------
@@ -1143,55 +1321,97 @@ export async function checkBoxtal(env, deps) {
 export async function shippingHealth(env, settings, { callbackUrl = null } = {}) {
   const status = boxtalStatus(env, settings);
   if (!status.ready) {
-    const why = { production_refused: 'Refusé en production (Sandbox uniquement dans cette version)', environment_refused: 'Refusé dans cet environnement (Sandbox réservé au TEST)',
+    const why = { production_refused: 'Refusé en production (Sandbox uniquement dans cette version)',
+      environment_refused: env.ENVIRONMENT === 'undeclared' ? 'Refusé : ENVIRONMENT non déclaré dans la configuration (refus par défaut)' : 'Refusé dans cet environnement (Sandbox réservé au TEST)',
       off: status.keys ? 'Clés Sandbox saisies ; Boxtal coupé dans Expéditions' : 'Boxtal non activé (Sandbox à configurer)',
       keys_missing: 'Clés Boxtal Sandbox à saisir' }[status.reason] ?? 'Non configuré';
     return { name: 'Expéditions Boxtal', state: ['production_refused', 'environment_refused'].includes(status.reason) ? 'alert' : 'todo', detail: why };
   }
   const attention = (await one(env.db, `SELECT COUNT(*) AS n FROM shipping_labels WHERE state IN ('uncertain', 'cancel_requested')`)).n;
+  // Commandes restaurées encore à expédier, sans bordereau « à vérifier » posé : à rapprocher. Les
+  // commandes déjà expédiées à la main, remises ou retournées restent retenues, sans alerte.
+  const held = (await one(env.db, `SELECT COUNT(*) AS n FROM shipping_restore_holds h JOIN orders o ON o.id = h.order_id
+    WHERE h.state = 'pending' AND o.status IN ('paid', 'partially_refunded')
+      AND NOT EXISTS (SELECT 1 FROM shipping_labels l WHERE l.order_id = o.id AND l.state IN ('requesting', 'uncertain', 'created', 'cancel_requested'))
+      AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.kind IN ('shipped', 'delivered', 'returned'))`)).n;
   const relayError = settings.relay_last_error ? settings.relay_last_error.split(':')[0] : null;
+  const noLedger = !ledgerOf(env) && ledgerRequired(env);
   const parts = ['Sandbox actif (bordereaux fictifs)'];
+  if (noLedger) parts.push('registre hors base absent (liaison KV BACKUPS) : aucun bordereau possible');
   if (attention) parts.push(`${attention} bordereau(x) à vérifier`);
+  if (held) parts.push(`${held} commande(s) restaurée(s) à rapprocher avec Boxtal avant tout bordereau`);
   if (relayError) parts.push(`dernière recherche de points relais en échec (${relayError})`);
   if (!env.BOXTAL_WEBHOOK_SECRET) parts.push('secret du webhook à saisir (suivi par relève seulement)');
   const items = callbackUrl ? (await subscriptionState(env, callbackUrl)).items : [];
   const subs = items.filter((i) => i.problem && i.state !== 'missing');
   const SUB_TEXTS = { suspended: 'suspendu chez Boxtal', secret_changed: 'secret du webhook changé depuis la création', duplicate: 'en double chez Boxtal',
-    uncertain: 'création incertaine, à relancer', failed: 'création refusée', pending: 'création en cours', auth: 'clés refusées' };
+    uncertain: 'création incertaine, à rapprocher (liste de Boxtal, puis ta confirmation)', failed: 'création refusée', pending: 'création en cours', auth: 'clés refusées' };
   const named = (i) => `abonnement ${i.event === 'DOCUMENT_CREATED' ? 'bordereaux' : 'suivi'}`;
   for (const i of subs) parts.push(`${named(i)} : ${SUB_TEXTS[i.problem] ?? i.problem}`);
   // Abonnement retrouvé chez Boxtal sans réponse de création : actif, mais son secret n'est prouvé
   // qu'au premier webhook signé reçu (information, pas une alerte).
   for (const i of items.filter((x) => x.state === 'active' && !x.problem && !x.secret_proven)) parts.push(`${named(i)} : secret à confirmer par le premier webhook`);
-  return { name: 'Expéditions Boxtal', state: attention || relayError || subs.length ? 'alert' : 'ok', detail: parts.join(' ; ') };
+  return { name: 'Expéditions Boxtal', state: noLedger || attention || held || relayError || subs.length ? 'alert' : 'ok', detail: parts.join(' ; ') };
 }
 // ---------- restauration d'une sauvegarde ----------
-// Une copie ne connaît pas les bordereaux achetés chez Boxtal APRÈS elle. À la restauration, chaque
-// commande encore expédiable (payée, coordonnées présentes, ni expédiée, ni remise, ni retournée) sans
-// bordereau actif reçoit un bordereau « à vérifier » (restored_backup) : l'index unique interdit alors
-// tout nouvel achat pour elle tant que le fondateur n'a pas tranché sous Face ID, après recherche dans
-// Boxtal (« il existe » avec la référence, relue chez Boxtal, ou « aucun envoi »), décision journalisée.
-// Commandes, historique, preuves et accès sont conservés ; rien n'est racheté automatiquement.
-export async function restoreShippingBarrier(db, now) {
+// Une copie ne connaît pas les bordereaux achetés chez Boxtal APRÈS elle, y compris pour une commande
+// encore impayée dans la copie et payée ensuite (le paiement rejoué par Stripe la rend expédiable).
+// Barrière durable (BX2-R1) : à la restauration, TOUTES les commandes de la copie sont retenues
+// (shipping_restore_holds, « pending »), quel que soit leur état et même si la copie est antérieure
+// aux expéditions Boxtal (0012) ou à cette table (0014, créée ici avec la même définition). Aucun
+// bordereau ne peut être acheté pour une commande retenue (requestLabel) : la demande pose un
+// bordereau « à vérifier » (restored_backup), et seule ta décision sous Face ID, après recherche dans
+// Boxtal, lève la retenue (« il existe » avec la référence relue chez Boxtal, ou « aucun envoi »),
+// décision journalisée. Une nouvelle restauration remet en attente toutes les commandes de sa copie.
+// Les commandes encore expédiables reçoivent ce bordereau « à vérifier » dès la restauration, pour
+// être visibles tout de suite. Commandes, paiements, stock, historique et accès sont conservés ;
+// Stripe rapproche les paiements normalement. Copie sans commande : rien n'est écrit, la base
+// restaurée reste identique à la copie.
+export const RESTORE_HOLDS_TABLE = `CREATE TABLE IF NOT EXISTS shipping_restore_holds (
+  order_id TEXT PRIMARY KEY,
+  restored_at INTEGER NOT NULL,
+  backup_at INTEGER,
+  state TEXT NOT NULL CHECK (state IN ('pending', 'cleared')),
+  decision TEXT CHECK (decision IN ('absent', 'exists')),
+  decided_at INTEGER,
+  actor TEXT
+)`;
+export async function restoreShippingBarrier(db, now, { backupAt = null } = {}) {
   const tables = new Set(((await db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all()).results ?? []).map((r) => r.name));
-  if (!['shipping_labels', 'orders', 'order_contacts', 'order_events', 'settings'].every((t) => tables.has(t))) return 0;
-  const home = (await db.prepare(`SELECT value FROM settings WHERE key = 'boxtal_offer_home'`).first())?.value ?? null;
-  const rows = (await db.prepare(`SELECT o.id, o.number, o.reference, o.shipping_method, o.relay_id FROM orders o
-    WHERE o.status IN ('paid', 'partially_refunded') AND o.shipping_method IN ('relay', 'home')
-      AND EXISTS (SELECT 1 FROM order_contacts c WHERE c.order_id = o.id)
-      AND NOT EXISTS (SELECT 1 FROM shipping_labels l WHERE l.order_id = o.id AND l.state IN ('requesting', 'uncertain', 'created', 'cancel_requested'))
-      AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.kind IN ('shipped', 'delivered', 'returned'))`).all()).results ?? [];
+  if (!tables.has('orders')) return { held: 0, labels: 0 };
+  const held = Object.values(await db.prepare('SELECT COUNT(*) AS n FROM orders').first())[0];
+  if (!held) return { held: 0, labels: 0 };
   const statements = [];
-  for (const o of rows) {
-    const relay = o.shipping_method === 'relay' ? parseRelayId(o.relay_id) : null;
-    const offer = relay ? relay.offer : home;
-    if (!offer || (o.shipping_method === 'relay' && !relay)) continue; // jamais passée par Boxtal : rien à rapprocher
-    statements.push(db.prepare(`INSERT INTO shipping_labels (id, order_id, purpose, attempt, external_id, mode, method, offer, pickup_point, state, error_code, requested_at, updated_at)
-      SELECT ?, ?, 'order', (SELECT COALESCE(MAX(attempt), 0) + 1 FROM shipping_labels WHERE order_id = ?), ?, 'sandbox', ?, ?, ?, 'uncertain', 'restored_backup', ?, ?`)
-      .bind(uuid(), o.id, o.id, `RESTAURATION-${o.number ? pad4(o.number) : o.reference}-${randomCode(6)}`, o.shipping_method, offer, relay?.code ?? null, now, now));
+  if (!tables.has('shipping_restore_holds')) statements.push(db.prepare(RESTORE_HOLDS_TABLE));
+  statements.push(db.prepare(`INSERT INTO shipping_restore_holds (order_id, restored_at, backup_at, state)
+    SELECT id, ?, ?, 'pending' FROM orders WHERE true
+    ON CONFLICT (order_id) DO UPDATE SET restored_at = excluded.restored_at, backup_at = excluded.backup_at, state = 'pending',
+      decision = NULL, decided_at = NULL, actor = NULL`).bind(now, backupAt));
+  let labels = 0;
+  if (['shipping_labels', 'order_contacts', 'order_events', 'settings'].every((t) => tables.has(t))) {
+    const home = (await db.prepare(`SELECT value FROM settings WHERE key = 'boxtal_offer_home'`).first())?.value ?? null;
+    const rows = (await db.prepare(`SELECT o.id, o.number, o.reference, o.shipping_method, o.relay_id FROM orders o
+      WHERE o.status IN ('paid', 'partially_refunded') AND o.shipping_method IN ('relay', 'home')
+        AND EXISTS (SELECT 1 FROM order_contacts c WHERE c.order_id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM shipping_labels l WHERE l.order_id = o.id AND l.state IN ('requesting', 'uncertain', 'created', 'cancel_requested'))
+        AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.kind IN ('shipped', 'delivered', 'returned'))`).all()).results ?? [];
+    for (const o of rows) {
+      const relay = o.shipping_method === 'relay' ? parseRelayId(o.relay_id) : null;
+      const offer = relay ? relay.offer : home;
+      if (!offer || (o.shipping_method === 'relay' && !relay)) continue; // jamais passée par Boxtal : la retenue suffit
+      statements.push(restorePlaceholder(db, o, { method: o.shipping_method, offer, point: relay?.code ?? null }, now));
+      labels += 1;
+    }
   }
-  if (statements.length) await db.batch(statements);
-  return statements.length;
+  await db.batch(statements);
+  return { held, labels };
+}
+// Bordereau « à vérifier » d'une commande retenue après restauration : aucun achat, seulement la
+// décision du fondateur (l'index unique interdit tout autre bordereau actif pour la commande).
+function restorePlaceholder(db, order, { method, offer, point }, now, id = uuid()) {
+  return db.prepare(`INSERT INTO shipping_labels (id, order_id, purpose, attempt, external_id, mode, method, offer, pickup_point, state, error_code, requested_at, updated_at)
+    SELECT ?, ?, 'order', (SELECT COALESCE(MAX(attempt), 0) + 1 FROM shipping_labels WHERE order_id = ?), ?, 'sandbox', ?, ?, ?, 'uncertain', 'restored_backup', ?, ?`)
+    .bind(id, order.id, order.id, `RESTAURATION-${order.number ? pad4(order.number) : order.reference}-${randomCode(6)}`, method, offer, point, now, now);
 }
 
 export const _test = { openingDays, splitName, trackingUrl, senderFrom, SETTING_KEYS };

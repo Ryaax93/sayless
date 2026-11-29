@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## 2026-11-30 — Claude : corrections du second contre-audit Boxtal (BX2-R1, BX2-R2)
+
+Mission du fondateur du 29 novembre à 23 h 25, après le verdict NO GO de Work sur `fb52dad`. Base : `43976e5` (branche de Work reprise telle quelle). Détail : `docs/CORRECTIONS-BOXTAL-2-CLAUDE.md` ; mis à jour : `docs/BOXTAL.md`, `docs/DONNEES-ET-SAUVEGARDES.md` (protocole Time Travel), `docs/AUDIT-V2-CLAUDE.md` (section 20), `docs/NOTIFICATIONS-PUSH.md`, `backend/README.md`, `docs/OWNERSHIP.md`.
+
+- **BX2-R1 et BX2-R2 passent**, fichiers de Work inchangés. Les seize contrôles du premier contre-audit et les quatre nouveaux contrôles d'intégrité passent aussi, inchangés.
+- **BX2-R1, restauration :** toutes les commandes de la copie sont retenues (`shipping_restore_holds`), payées ou non. La base refuse la réservation d'un bordereau tant que la retenue est en attente ; une demande donne un bordereau « à vérifier », sans appel à Boxtal. Ta décision sous Face ID lève la retenue dans le même lot. Une nouvelle restauration remet les retenues en attente ; les commandes nouvelles restent libres ; copies antérieures à 0012 et 0014 couvertes ; une copie sans commande reste identique. Paiements Stripe, stock et historique rapprochés normalement.
+- **Registre hors base** (KV `BACKUPS`) : chaque achat est noté avant l'appel à Boxtal, sous la commande et sous la vente Stripe. Après un retour arrière (Time Travel, base remplacée, commande absente d'une copie puis recréée par le rejeu de son paiement) : « à vérifier » avec la référence notée, jamais un second achat. KV illisible ou écriture refusée : aucun achat. Registre obligatoire hors des bancs d'essai.
+- **BX2-R2, abonnements :** bail compté depuis le début de l'invocation et pris sur une heure relue ; tentative enregistrée par une écriture conditionnelle vérifiée juste avant l'appel ; résultat écrit sur la tentative ; issue inconnue jamais reprise seule ; liste de Boxtal relue, abonnement apparu repris ; après 10 minutes, confirmation d'absence par toi sous Face ID, journalisée. Mon test BC05 (étape 4) est adapté : il attendait la recréation automatique que BX2-R2 interdit ; ses nouvelles attentes sont plus strictes.
+- **Réserves de Work :**
+  - `ENVIRONMENT` absent, vide ou nul refusé par défaut aux entrées déployées ;
+  - devis v1 : réutilisation des clés v3 présentée comme une hypothèse, secrets v1 dédiés facultatifs, clés utilisées affichées dans la simulation ;
+  - Time Travel : protocole écrit (maintenance hors base, repère d'annulation, migrations, e-mails, accès, réglages, stock, réouverture), jamais exécuté ;
+  - liens de suivi : affirmation « aucune donnée de client » corrigée ; proposition de conservation à décider, rien n'est effacé ;
+  - transporteur affiché « Colissimo » pour le domicile alors que l'offre retenue est Mondial Relay : proposition à Work et à toi, rien n'est changé (prix inchangés) ;
+  - formulation « 0013 laisse Boxtal coupé » corrigée : elle conserve le mode existant.
+- **Migration additive `0014_boxtal_restauration_tentatives.sql`** : table des retenues, colonnes de tentative ; mode de Boxtal inchangé.
+- **STUDIO :** référence notée affichée pour un bordereau « à vérifier » ; « Confirmer l'absence » pour un abonnement incertain depuis plus de 10 minutes ; message précis si le registre manque. Direction artistique inchangée.
+- **Tests :** BC10 à BC14 (`tests/backend/boxtal-second-corrections.test.mjs`, dans `test:backend`) ; `npm run test:review:boxtal2` (six contrôles de Work) en CI Linux et Windows et dans le bloc A. Rejeu local (Linux) : **368/368**, 13 vérifications commerciales, builds et `check:cloudflare` réussis, audits à 0, recette STUDIO dans Chrome réussie.
+- **Non testé :** le vrai Sandbox, le devis v1 avec les clés v3, le registre sur le vrai KV (propagation, quotas), Time Travel, le temps de calcul hébergé.
+- Aucun déploiement ni fusion, aucun achat. Rien sur `main`, `v2`, les fichiers de la boutique (Work), les prix, le stock, les dépendances, Stripe réel ou Boxtal production.
+
 ## 2026-11-29 — Work : second contre-audit Boxtal fb52dad
 
 - Verdict **NO GO pour valider le bloc C et connecter Boxtal Sandbox sur cette livraison** : deux nouveaux critères rouges, achat doublé après restauration d'une commande encore impayée dans la copie (BX2-R1), souscriptions dupliquées par une invocation au bail expiré (BX2-R2).
@@ -8,6 +29,13 @@
 - Migration 0013 : conservation de toutes les anciennes valeurs, passkey logicielle, push, VAPID et configuration Sandbox ; sauvegarde chiffrée restaurable ; rollback intégral sur échec tardif. La migration préserve un mode Sandbox déjà actif, elle ne force pas le mode coupé.
 - Builds boutique/STUDIO/Cloudflare en dry-run réussis ; audits npm complet et hors dev à zéro, dépendances inchangées. Réserves documentées sur Time Travel, données des liens de suivi, environnement absent et preuve réelle du Sandbox/CPU.
 - Livraison : `tests/review/boxtal-second-*.test.mjs`, `docs/CONTRE-AUDIT-BOXTAL-2-WORK.md`, `docs/HANDOFF-BOXTAL-2-WORK.md`, preuves expurgées dans `docs/qa/boxtal-review-2/`. Tests et documentation uniquement ; aucun déploiement, achat, fusion, changement de backend, main/v2, branches Claude, prix, stock, secrets ou boutique publique.
+
+## 2026-11-29 — Fondateur : bloc A sur fb52dad, PC Windows
+
+- Copie neuve de `claude/verification-v2`, SHA contrôlé : **357/357 tests**, 13 vérifications commerciales, `npm audit` à 0, **aucun journal D1**.
+- t01 (66,6 s) et t02 (68,1 s) réussis ; `test:backend` 166/166 en 189 s ; D1-W1 : 26 achats, 274 refus, 130 webhooks en 200, transport sans erreur ; `test:review:boxtal` 16/16.
+- Avertissement connu, aussi en CI : `node-domexception` obsolète (dépendance de `formdata-node`).
+- Journal transmis à Claude, non versionné (AGENTS.md). Aucun déploiement ; bloc C en attente du contre-audit de Work.
 
 ## 2026-11-29 — Claude : corrections Boxtal BX-R1 à BX-R7
 
@@ -22,7 +50,7 @@ Mission du fondateur du 29 novembre à 13 h 14, après le verdict NO GO de Work 
 - **BX-R6, incidents :** identité gardée en base (`incident_seq`, `incident_key`) ; un incident relu n'alerte plus, un nouvel incident réel alerte une fois.
 - **BX-R7, restauration :** commandes encore expédiables mises « à vérifier » (`restored_backup`) ; aucun achat avant ta décision sous Face ID ; `scripts/restore-backup.mjs` affiche leur nombre.
 - **Durcissements :** redirections du client Boxtal refusées ; corps lus par morceaux et bornés (webhook 64 Kio, réponses 512 Kio).
-- **Migration additive `0013_boxtal_corrections.sql`** : colonnes de bordereau (version, marque, date du transporteur, incidents) et table des abonnements ; Boxtal reste coupé.
+- **Migration additive `0013_boxtal_corrections.sql`** : colonnes de bordereau (version, marque, date du transporteur, incidents) et table des abonnements ; le mode de Boxtal est conservé (coupé reste coupé, un Sandbox déjà actif le reste : formulation corrigée le 30 novembre, d'après le second contre-audit de Work).
 - **Windows (`ECONNRESET` pendant t01 sur ton PC) :** cause la plus probable, la file des connexions en attente de Windows dépassée par les connexions locales de Miniflare (jusqu'à 398 pendant t01). Le banc envoie au plus 16 requêtes D1 simultanées au moteur local (`tests/backend/helpers.mjs`) ; scénarios, erreurs comptées et assertions inchangés, aucun réessai. `SAYLESS_D1_SLOTS`, `SAYLESS_D1_TRACE` pour comparer. À confirmer sur ton PC.
 - **Tests :** BC01 à BC09 (`tests/backend/boxtal-corrections.test.mjs`, dans `test:backend`) ; `npm run test:review:boxtal` (seize contrôles de Work) en CI Linux et Windows et dans le bloc A.
 - **Documentation :** `BOXTAL.md` (sources officielles vérifiées par Work, « Coupé », ordre du suivi, incidents, abonnements, devis, restauration, limite Cloudflare de 64 Mio non compressés, colis déclaré par le fondateur), `DONNEES-ET-SAUVEGARDES.md`, `NOTIFICATIONS-PUSH.md` (section 7), `backend/README.md`.

@@ -1,7 +1,7 @@
 -- Corrections du contre-audit Boxtal de Work (29 novembre 2026, BX-R1 à BX-R7). Migration seulement
 -- additive : cinq colonnes (valeur par défaut ou vide) et une table nouvelle ; aucune table, ligne,
--- déclencheur ou index existant n'est modifié ni supprimé. Boxtal reste coupé : le réglage
--- boxtal_mode n'est pas touché.
+-- déclencheur ou index existant n'est modifié ni supprimé. Le réglage boxtal_mode n'est pas touché :
+-- le mode existant est conservé (coupé par défaut depuis 0012 ; un Sandbox déjà actif le reste).
 --
 -- Transitions des bordereaux : chaque changement d'état pose une marque unique (mark) et augmente
 -- la version (rev). Journal, étapes de commande, e-mail et notifications du même lot ne sont écrits

@@ -290,10 +290,24 @@ Verdict de Work sur `c9bbf2b` : NO GO pour Cloudflare TEST, sept groupes de déf
 | BX-R6 : incidents répétés | Identité d'incident gardée en base | BX-R6, BC04 |
 | BX-R7 : second achat après restauration | Barrière de restauration « à vérifier » | BX-R7, BC07 |
 | Durcissements de Work (section 4) | Redirections refusées, corps bornés en flux | BC08 |
-| Migration | 0013 additive, Boxtal toujours coupé, vrai Wrangler local | BC09 |
-| `ECONNRESET` sous Windows (PC du fondateur) | Banc limité à 16 requêtes D1 simultanées vers le moteur local ; scénarios et assertions inchangés | t01, t02, D1-W1 ; à confirmer sur le PC |
+| Migration | 0013 additive ; mode de Boxtal conservé (coupé reste coupé, BC09 ; Sandbox déjà actif reste actif, BX2-A1 ; formulation corrigée le 30 novembre) ; vrai Wrangler local | BC09 |
+| `ECONNRESET` sous Windows (PC du fondateur) | Banc limité à 16 requêtes D1 simultanées vers le moteur local ; scénarios et assertions inchangés | t01, t02, D1-W1 ; **confirmé sur le PC du fondateur le 29 novembre** (`fb52dad` : 357/357, aucune erreur D1) |
 
-## 20. Risques et limites restants
+## 20. Second contre-audit Boxtal de Work et corrections BX2-R1, BX2-R2 (30 novembre 2026)
+
+Verdict de Work sur `fb52dad` : NO GO, deux nouveaux critères rouges ; les seize anciens contrôles et quatre nouveaux contrôles d'intégrité passaient. Corrections dans le périmètre de Claude, fichiers de Work inchangés. Détail : `docs/CORRECTIONS-BOXTAL-2-CLAUDE.md`.
+
+| Point | Correction | Tests |
+| --- | --- | --- |
+| BX2-R1 : second achat après restauration d'une commande impayée dans la copie | Toutes les commandes de la copie retenues en base (`shipping_restore_holds`), refus dans l'`INSERT` de réservation, levée par ta seule décision sous Face ID ; copies anciennes comprises | BX2-R1, BC11 |
+| Retour arrière hors restauration (Time Travel), commande absente de la copie recréée | Registre KV écrit avant l'achat (clés commande et vente Stripe), obligatoire hors des bancs ; échec sûr | BC12 |
+| BX2-R2 : abonnement créé par une invocation au bail expiré | Tentative enregistrée par écriture conditionnelle juste avant l'appel ; issue inconnue jamais reprise seule ; quarantaine de 10 min puis confirmation sous Face ID | BX2-R2, BC05, BC10 |
+| `ENVIRONMENT` absent | Refus par défaut aux entrées déployées | BC13 |
+| Devis v1 | Clés v3 réutilisées présentées comme hypothèse ; secrets v1 dédiés facultatifs | B15, BC06 |
+| Migration | 0014 additive, mode de Boxtal conservé, vrai Wrangler local | BC14 |
+| Liens de suivi, transporteur affiché | Propositions, décisions à prendre ; rien n'est changé | — |
+
+## 21. Risques et limites restants
 
 - **Cloudflare TEST :** installé par le fondateur le 27 novembre, avec Face ID sur son iPhone ; Discord, Stripe TEST et Resend configurés ; mis à jour sur `d05cf65` le 28 novembre (migrations appliquées, accès et sauvegardes conservés, d'après le fondateur). Rapport quotidien reçu sur l'iPhone à 10 h sur la version précédente. Pas encore constatés :
   - la réception d'un essai sur l'iPhone avec la correction du Topic ;
@@ -302,9 +316,9 @@ Verdict de Work sur `c9bbf2b` : NO GO pour Cloudflare TEST, sept groupes de déf
   - VoiceOver sur l'iPhone ;
   - un transporteur ;
   - le vrai Sandbox Boxtal (authentification, réponses, offres et éligibilité du compte, signature des webhooks, devis v1, état des abonnements, acquittement en 2 s : `docs/BOXTAL.md`, section 11).
-- **Boxtal :** livraison corrigée après le NO GO de Work (section 19) ; nouveau contre-audit de Work attendu avant toute mise à jour de TEST. Une configuration de production devra déclarer `ENVIRONMENT=production`. Liens de suivi du transporteur : effacement au terme de conservation à décider (`docs/BOXTAL.md`, section 5).
-- **Notifications :** Apple et Discord sont simulés dans les tests ; procédure dans `docs/NOTIFICATIONS-PUSH.md`. Le transport D1 local sur le PC du fondateur reste validé sous réserve (`docs/NOTIFICATIONS-PUSH.md`, section 7). Temps de calcul et requêtes D1 réels sur Cloudflare non mesurés.
+- **Boxtal :** livraison corrigée après le second NO GO de Work (section 20) ; nouveau contre-audit de Work attendu avant toute mise à jour de TEST. Une configuration de production devra déclarer `ENVIRONMENT=production` (une valeur absente est désormais refusée). Liens de suivi du transporteur : durée et place dans le journal à décider (`docs/BOXTAL.md`, section 5). Transporteur affiché « Colissimo » pour le domicile alors que l'offre retenue est Mondial Relay : libellé à décider avec Work. Time Travel : protocole écrit, jamais exécuté (`docs/DONNEES-ET-SAUVEGARDES.md`).
+- **Notifications :** Apple et Discord sont simulés dans les tests ; procédure dans `docs/NOTIFICATIONS-PUSH.md`. Transport D1 local validé sur le PC du fondateur le 29 novembre (`fb52dad`, aucune erreur ; `docs/NOTIFICATIONS-PUSH.md`, section 7). Temps de calcul et requêtes D1 réels sur Cloudflare non mesurés.
 - Offre gratuite : requêtes D1 et appels externes désormais comptés et bornés (section 12) ; les 10 ms de calcul par invocation ne se mesurent pas en local : à relever dans les métriques du Worker de test. La sauvegarde a sa propre minute.
-- Windows : correction prouvée sous Linux avec des ports limités comme Windows et par la CI ; à confirmer sur le PC du fondateur. Les `ECONNRESET` de t01 (29 novembre) : cause la plus probable identifiée, banc corrigé, non reproduits hors de son PC (section 19).
+- Windows : correction du banc confirmée sur le PC du fondateur le 29 novembre (`fb52dad` : t01 et t02 réussis, aucune erreur D1). La cause exacte des anciens `ECONNRESET` reste une explication étayée, pas une mesure directe (section 19).
 - Le lien de paiement 1.0 affiche les moyens de paiement dynamiques du compte (Klarna possible) : décision du fondateur, rien n’a été modifié dans Stripe.
 - À saisir par le fondateur dans STUDIO : identifiants du lien 1.0, investissement, quantités reçues et offertes, inventaire physique, CGV.
