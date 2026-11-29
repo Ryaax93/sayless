@@ -1,0 +1,41 @@
+{
+  "audited_commit": "c9bbf2b582b9f9a9159d049d348e54bb61fd645a",
+  "date": "2026-11-29",
+  "platform": "Linux",
+  "node": "24.22.3",
+  "npm": "11.19.1",
+  "baseline": {
+    "passed": 332,
+    "failed": 0,
+    "commercial_checks_passed": 13
+  },
+  "new": {
+    "integrity_passed": 5,
+    "migration_passed": 1,
+    "open_criteria_passed": 0,
+    "open_criteria_failed": 10
+  },
+  "total": {
+    "passed": 338,
+    "failed": 10,
+    "tests": 348,
+    "commercial_checks_separate": 13
+  },
+  "npm_audit": {
+    "all": 0,
+    "omit_dev": 0
+  },
+  "builds": {
+    "storefront": "passed",
+    "storefront_test_closed": "passed",
+    "studio": "passed",
+    "worker_dry_run": "passed",
+    "pages_functions": "passed",
+    "free_plan_static": "passed"
+  },
+  "verdict": "NO GO pour intégration Boxtal dans Cloudflare TEST",
+  "runtime_changed": false,
+  "deployment_performed": false,
+  "remote_migration_performed": false,
+  "provider_authenticated_call_performed": false
+}

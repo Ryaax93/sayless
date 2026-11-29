@@ -1,0 +1,132 @@
+[
+  {
+    "path": "README.md",
+    "bytes": 2284,
+    "sha256": "3851ed348d0b01a285299842db9a0a0b34eba4830db4875a2a45e21487d2e1bf"
+  },
+  {
+    "path": "audit-prod.txt",
+    "bytes": 514,
+    "sha256": "020deb952825ac20d7f75fa8cc2363ec0797cdbc3cdf54b1d0e760bb58daafc7"
+  },
+  {
+    "path": "audit.txt",
+    "bytes": 514,
+    "sha256": "020deb952825ac20d7f75fa8cc2363ec0797cdbc3cdf54b1d0e760bb58daafc7"
+  },
+  {
+    "path": "baseline-results.json",
+    "bytes": 1274,
+    "sha256": "b08f81c302220764d450d76c631fa28f7f29541823b292bda063cbcbafc24893"
+  },
+  {
+    "path": "build-cloudflare.txt",
+    "bytes": 1720,
+    "sha256": "00010babb3f7f2a453128465fa04d17a6c88709d7ffc43c70f2da43a590529d8"
+  },
+  {
+    "path": "build-storefront.txt",
+    "bytes": 289,
+    "sha256": "e3da3f7196ea2dda253d7091f351b73823f7bce607f3a7f4407b71db73dc4ae2"
+  },
+  {
+    "path": "build-test.txt",
+    "bytes": 301,
+    "sha256": "367ce1537508566efd02c2cc18b83a937b950dbea1107563a8383ea64e3f9cb0"
+  },
+  {
+    "path": "ci-summary.json",
+    "bytes": 3823,
+    "sha256": "8387371f7e1f4ec97695ef47868a35fabb57d46ba777f2466f4c6cd0db5f3cda"
+  },
+  {
+    "path": "free-plan.txt",
+    "bytes": 206,
+    "sha256": "aded42eddb7c8bcd724174bd25077ac9681678e35539169ec6f72f949c42571a"
+  },
+  {
+    "path": "new-integrity.txt",
+    "bytes": 773,
+    "sha256": "a49687e033247fea0853608428e5bb406f14b718d80bf492cd245246cd5b5194"
+  },
+  {
+    "path": "new-migrations.txt",
+    "bytes": 227,
+    "sha256": "044c5c35f1c3a8f9faaae5f25006364e4e51a6ee24e074c39bc376d4c396ad5f"
+  },
+  {
+    "path": "new-open-issues.txt",
+    "bytes": 9276,
+    "sha256": "5d5d4bef65bf2ddc8a9991ae6f68b159fffbfa5ce0eafcef31cbcb991385b18e"
+  },
+  {
+    "path": "npm-test.txt",
+    "bytes": 46073,
+    "sha256": "ef93dd7b17bfb841e7daf9fd6fd5253ec6cbd1cc352a1bc5f64450a399c412e1"
+  },
+  {
+    "path": "official-contract-observations.json",
+    "bytes": 2707,
+    "sha256": "1096ce24bc2e674abc1ee0b0a8ed59bcce796780822a8e831318870c83aa72f8"
+  },
+  {
+    "path": "results.json",
+    "bytes": 970,
+    "sha256": "8984acad9da32c4370b52e1f3b2ecbfaecbb32c1adfc588e57c69ef0012efd1b"
+  },
+  {
+    "path": "review-apple.txt",
+    "bytes": 1022,
+    "sha256": "301a51df542efc74b5aa328f5ccff82f7f12ec2133fde054578a291b007e27dd"
+  },
+  {
+    "path": "review-d1.txt",
+    "bytes": 587,
+    "sha256": "d53b48335d84039c18a76b46ebe07cc0d2233f62241edb93bf2ad3f29e24e9bc"
+  },
+  {
+    "path": "review-push.txt",
+    "bytes": 3081,
+    "sha256": "9abb0ef006700b2f283614defbc7044e99df0bb6c4fa13a5270834c41c53da48"
+  },
+  {
+    "path": "review-push2.txt",
+    "bytes": 1976,
+    "sha256": "4252bdd80e6e2fcb74ff7fa3ab838d7fde3daf944130cd6a2f95ed2510d8f83b"
+  },
+  {
+    "path": "review-push3.txt",
+    "bytes": 1548,
+    "sha256": "a4bde329057fad1bb04faf2cb7bdf365502b377b024fe67429b85fa6ecfc53cd"
+  },
+  {
+    "path": "review-risks.txt",
+    "bytes": 478,
+    "sha256": "7adf78f491db483558d021ae097842b6eac6bbb22696678552e72fe59142ea16"
+  },
+  {
+    "path": "review-v13.txt",
+    "bytes": 586,
+    "sha256": "4ef5ad297b0a1272331c76a931802ddb3d6f597106bbb383b2356d5caa4df55b"
+  },
+  {
+    "path": "review-v14.txt",
+    "bytes": 1023,
+    "sha256": "ae170a429461244612493630e71f3ef54c225e336c977a2ee508e5b8c7d56d73"
+  },
+  {
+    "path": "review.txt",
+    "bytes": 827,
+    "sha256": "dd71909132173fb31d1e254b52bff0702f30fd8591ba5d568064b02770d6ff12"
+  },
+  {
+    "path": "unchanged-baseline.json",
+    "bytes": 4072,
+    "sha256": "e15c4a1fce370d6038be3b780a8720a82ec2e1a1ee4cc0c2d4db8314ac476d88"
+  },
+  {
+    "path": "webauthn.txt",
+    "bytes": 15400,
+    "sha256": "fe33f9c4579f9b51e437aca50f17a61a5fdc36add4aa4d6dd10f450ee108a4f6"
+  }
+]

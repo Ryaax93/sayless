@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 2026-11-29 — Work : contre-audit indépendant Boxtal Sandbox c9bbf2b
+
+- Verdict **NO GO pour cette intégration Boxtal dans Cloudflare TEST**. Sept groupes d'anomalies reproduits par dix nouveaux tests : garde d'environnement du webhook, notifications perdues après panne D1, régression du suivi, souscriptions concurrentes/suspendues, tarifs incomplets ou en devise différente, répétition d'incidents sans date, double achat après restauration ancienne.
+- 332 tests existants et 13 contrôles commerciaux réussis ; six nouveaux contrôles d'intégrité réussis et dix critères rouges livrés. B01–B23 et anciennes assertions inchangés. Journaux CI Linux/Windows du SHA vérifiés ; nouveaux tests exécutés sous Linux seulement.
+- Migration 0012 sur base locale peuplée, rollback, deuxième application via Wrangler local, sauvegarde chiffrée, passkey et inscription push contrôlés. Aucun secret ou état du compte réel consulté.
+- Compilations réussies ; audits npm complet/hors dev à zéro, dépendances inchangées. Contrat officiel Boxtal vérifié directement ; incertitudes v1/v3, compte, signatures réelles et CPU hébergé explicitement conservées.
+- Rapport `docs/CONTRE-AUDIT-BOXTAL-WORK.md`, transmission/PowerShell `docs/HANDOFF-BOXTAL-WORK.md`, proposition de carte indépendante `docs/CARTE-RELAIS-PROPOSITION-WORK.md`, preuves `docs/qa/boxtal-review/`.
+- Tests et documentation uniquement : aucun runtime, design, prix, stock, branche main/v2, domaine, secret, ressource Cloudflare ou boutique publique modifié ; aucune fusion, aucun déploiement ni achat.
+
 ## 2026-11-28 — Claude : expéditions Boxtal en Sandbox
 
 Mission du fondateur du 28 novembre à 23 h, après le GO de Work sur `c8e9a33` et la réception réelle confirmée sur l'iPhone. **Sandbox uniquement** : aucune clé de production, aucun achat d'étiquette, aucun frais, aucun déploiement, boutique publique inchangée. Détail : `docs/BOXTAL.md` ; `docs/AUDIT-V2-CLAUDE.md`, section 18.
