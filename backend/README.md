@@ -27,9 +27,10 @@ Code métier unique, partagé par l’API de la boutique (`functions/api/[[path]
 | `src/email.mjs` | E-mails clients par Resend, chiffrés dans la file d’envoi |
 | `src/push.mjs` | Notifications sur l’iPhone (Web Push, RFC 8291, VAPID), sans service payant |
 | `src/routes.mjs` | Routage HTTP et tâches planifiées |
-| `src/boxtal.mjs` | Client Boxtal limité au Sandbox (API v3, devis v1), erreurs classées, signature des webhooks |
-| `src/shipping.mjs` | Points relais Boxtal (cache D1), bordereaux sans double achat, suivi, abonnements, tarifs simulés, réglages d’expédition |
+| `src/boxtal.mjs` | Client Boxtal limité au Sandbox et aux environnements autorisés (API v3, devis v1 stricts), erreurs classées, redirections refusées, corps bornés, signature des webhooks |
+| `src/shipping.mjs` | Points relais Boxtal (cache D1), bordereaux sans double achat, transitions atomiques avec leurs notifications, suivi ordonné, incidents, abonnements coordonnés, tarifs simulés, barrière de restauration, réglages d’expédition |
 | `migrations/0012_boxtal_sandbox.sql` | Cache des points relais, bordereaux, événements Boxtal, réglages d’expédition (Boxtal coupé par défaut) |
+| `migrations/0013_boxtal_corrections.sql` | Version et marque des bordereaux, date du transporteur, identité des incidents ; coordination des abonnements (empreintes seulement). Additive |
 
 ## Commandes
 

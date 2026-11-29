@@ -66,9 +66,19 @@ const MESSAGES = {
   relay_unavailable: 'Aucun point relais disponible pour cette offre près de l’expéditeur.',
   boxtal_ref_unknown: 'Référence inconnue du Sandbox Boxtal (ou commande annulée). Vérifie-la dans Boxtal.',
   boxtal_auth: 'Clés Boxtal Sandbox refusées. Ressaisis-les avec la procédure PowerShell.',
+  shipping_off: 'Boxtal est coupé : rien n’est envoyé à Boxtal. Choisis « Sandbox » dans Plus › Expéditions pour cette action.',
+  subscription_suspended: 'Abonnement suspendu chez Boxtal : réactive-le dans le tableau de bord Boxtal (Sandbox), puis touche de nouveau « Activer ».',
+  subscription_secret_changed: 'Le secret du webhook a changé depuis la création de l’abonnement : remets l’ancien secret, ou supprime l’abonnement dans Boxtal, puis « Activer ».',
+  subscription_duplicate: 'Deux abonnements actifs du même type chez Boxtal : supprimes-en un dans le tableau de bord Boxtal (Sandbox).',
+  subscription_uncertain: 'Réponse de Boxtal perdue : rien n’est recréé tout de suite. Réessaie dans une minute ; Boxtal sera relu d’abord.',
+  subscription_in_progress: 'Activation déjà en cours depuis un autre appareil. Réessaie dans une minute.',
+  environment_refused: 'Boxtal Sandbox est refusé dans cet environnement.',
   service_unavailable: 'Service momentanément injoignable. Réessaie dans un instant.',
 };
 const message = (code) => MESSAGES[code] ?? 'Action impossible pour le moment. Réessaie dans un instant.';
+// État d'un abonnement Boxtal (écran Expéditions).
+const SUB_PROBLEMS = { suspended: 'suspendu chez Boxtal', secret_changed: 'secret du webhook changé depuis la création', duplicate: 'en double chez Boxtal',
+  uncertain: 'création incertaine, à relancer dans une minute', failed: 'création refusée par Boxtal', pending: 'création en cours', auth: 'clés refusées par Boxtal' };
 
 // ---------- formats (français, heure de Paris) ----------
 const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -727,6 +737,8 @@ const screens = {
         <div class="sheet">
           <div class="row"><span class="grow"><span class="p strong block">Clés Sandbox</span><span class="s block">${st.keys ? 'Saisies sur le serveur (jamais affichées)' : 'À saisir avec la procédure PowerShell'}</span></span>${pill(st.keys ? 'OK' : 'À faire', st.keys ? '' : 'wait')}</div>
           <div class="row"><span class="grow"><span class="p strong block">Suivi automatique</span><span class="s block">${d.subscriptions.events.length ? `Webhooks actifs : ${esc(d.subscriptions.events.join(', '))}` : st.webhook_secret ? 'Webhooks à activer (la relève toutes les 10 min prend le relais)' : 'Secret du webhook à saisir (procédure PowerShell)'}</span>
+            ${(d.subscriptions.items ?? []).filter((i) => i.problem && i.state !== 'missing').map((i) => `<span class="s block alerte">${esc(i.event === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi')} : ${esc(SUB_PROBLEMS[i.problem] ?? i.problem)}</span>`).join('')}
+            ${(d.subscriptions.items ?? []).filter((i) => i.state === 'active' && !i.problem && !i.secret_proven).map((i) => `<span class="s block">${esc(i.event === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi')} : retrouvé chez Boxtal, secret à confirmer par le premier webhook reçu</span>`).join('')}
             <span class="s block">${d.last_webhook_at ? `Dernier webhook reçu : ${esc(longDate(d.last_webhook_at))}` : 'Aucun webhook reçu'}</span></span>
             ${st.ready && st.webhook_secret && d.subscriptions.events.length < 2 ? btn('bx-subscribe', 'Activer', { cls: 'pill tall' }) : ''}</div>
           <div class="row"><span class="grow"><span class="p strong block">Points relais de la boutique</span><span class="s block">${d.relays.last_error ? `Dernière recherche en échec (${esc(d.relays.last_error)})` : d.relays.last_ok_at ? `Dernière recherche réussie : ${esc(longDate(d.relays.last_ok_at))}` : 'Aucune recherche encore faite par la boutique'}</span></span></div>
@@ -765,7 +777,7 @@ const screens = {
         ${sim ? `<div class="sheet">${simRow('Point relais', sim.relay)}${simRow('Domicile', sim.home)}
           ${[...sim.cheapest.relay.slice(0, 2).map((o) => ['Relais moins cher', o]), ...sim.cheapest.home.slice(0, 2).map((o) => ['Domicile moins cher', o])]
     .filter(([, o]) => o && o.code !== sim.relay?.code && o.code !== sim.home?.code).map(([t, o]) => simRow(`${t} (${o.code})`, o)).join('')}</div>
-          <p class="note">${esc(sim.count)} offre(s) dans le devis Sandbox, ${esc(String(sim.parcel.weight_kg).replace('.', ','))} kg, ${esc(sim.from.postcode)} → ${esc(sim.to.postcode)}. Prix du Sandbox, à confirmer sur le compte réel avant toute décision.</p>` : ''}</section>
+          <p class="note">${esc(sim.count)} offre(s) dans le devis Sandbox${sim.rejected ? `, ${esc(sim.rejected)} écartée(s) (prix incomplet ou hors euros)` : ''}, ${esc(String(sim.parcel.weight_kg).replace('.', ','))} kg, ${esc(sim.from.postcode)} → ${esc(sim.to.postcode)}. Prix du Sandbox, à confirmer sur le compte réel avant toute décision.</p>` : ''}</section>
     </div>`;
   },
 
@@ -1211,7 +1223,18 @@ const actions = {
     return sensitive(async () => { set({ data: { ...state.data, shipping: await api('/api/admin/shipping/settings', { mode }) }, notice: mode === 'sandbox' ? 'Boxtal Sandbox activé : bordereaux fictifs uniquement.' : 'Boxtal coupé.' }); });
   },
   'bx-check': () => guarded(async () => { set({ bxCheck: await api('/api/admin/shipping/check', {}) }); }),
-  'bx-subscribe': () => sensitive(async () => { const r = await api('/api/admin/shipping/subscribe', {}); set({ data: { ...state.data, shipping: r.overview }, notice: `Suivi automatique actif (${r.events.join(', ')}).` }); }),
+  'bx-subscribe': () => sensitive(async () => {
+    try {
+      const r = await api('/api/admin/shipping/subscribe', {});
+      const later = (r.unverified ?? []).map((e) => (e === 'DOCUMENT_CREATED' ? 'Bordereaux' : 'Suivi'));
+      set({ data: { ...state.data, shipping: r.overview }, notice: `Suivi automatique actif (${r.events.join(', ')}).${later.length ? ` Secret à confirmer par le premier webhook reçu : ${later.join(', ')}.` : ''}` });
+    } catch (error) {
+      // État réel des abonnements affiché, puis le message de l'échec.
+      const overview = await api('/api/admin/shipping').catch(() => null);
+      if (overview) set({ data: { ...state.data, shipping: overview } });
+      throw error;
+    }
+  }),
   'bx-save-offers': () => {
     const num = (id) => Number(value(id).replace(',', '.'));
     const body = { offer_relay: value('bx-relay'), offer_home: value('bx-home'), label_format: value('bx-format'),

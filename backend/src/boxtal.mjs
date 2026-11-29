@@ -2,10 +2,13 @@
 // commandes d'expédition, les bordereaux, le suivi et les abonnements aux webhooks ; API v1 (XML)
 // pour le seul devis, que la v3 ne propose pas encore (documentation officielle de Boxtal).
 //
-// Garde anti-production : aucune adresse de production n'existe dans ce module. Boxtal n'est actif
-// que si le fondateur a choisi « sandbox » dans STUDIO ET si les clés Sandbox sont saisies ; un
-// environnement de production le refuse dans tous les cas. Une clé de production envoyée au Sandbox
-// est simplement refusée par Boxtal (401) : aucun achat réel n'est possible depuis ce code.
+// Garde d'environnement : aucune adresse de production n'existe dans ce module. Le client n'est même
+// pas construit hors des environnements autorisés (test, TEST « staging », poste local) : en
+// production ou dans un environnement inconnu, aucun appel à Boxtal et aucun webhook n'est accepté
+// (routes.mjs), avant toute écriture. Dans un environnement autorisé, Boxtal n'est actif que si le
+// fondateur a choisi « sandbox » dans STUDIO ET si les clés Sandbox sont saisies. Une clé de
+// production envoyée au Sandbox est simplement refusée par Boxtal (401) : aucun achat réel n'est
+// possible depuis ce code.
 //
 // Authentification Basic avec la clé d'accès et la clé secrète de l'application API v3 du compte
 // Sandbox (acceptée par la v3 et par le devis v1). Les clés ne sont jamais journalisées, renvoyées
@@ -17,6 +20,49 @@ export const OFFER = /^[A-Z]{4}-[A-Za-z0-9]{2,40}$/;
 export const POINT_CODE = /^[A-Za-z0-9_-]{1,30}$/;
 const BOXTAL_ID = /^[A-Za-z0-9_-]{4,60}$/;
 const MAX_BODY = 512 * 1024;
+// Environnements où le Sandbox peut servir : bancs d'essai, Worker de TEST (« staging »), poste local.
+const SANDBOX_ENVIRONMENTS = new Set(['test', 'staging', 'local']);
+export const sandboxAllowed = (env) => env?.ENVIRONMENT === undefined || env?.ENVIRONMENT === null || env?.ENVIRONMENT === ''
+  || SANDBOX_ENVIRONMENTS.has(env?.ENVIRONMENT);
+
+// Corps lu par morceaux, borné : au-delà de `max` octets, la lecture s'arrête (null) sans tout
+// charger en mémoire (webhook Boxtal, réponses de Boxtal).
+export async function readCapped(stream, max) {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+// Empreintes (jamais les valeurs) : application Boxtal (clé d'accès) et secret du webhook utilisé à
+// la création d'un abonnement, pour reconnaître une autre application ou une rotation du secret.
+const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export async function appFingerprint(env) {
+  const keys = boxtalKeys(env);
+  return keys ? hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`sayless:boxtal-app:${keys.access}`))).slice(0, 24) : null;
+}
+export async function secretFingerprint(secret) {
+  if (typeof secret !== 'string' || !secret) return null;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('sayless:boxtal-webhook-secret'))).slice(0, 24);
+}
 
 // Transporteur lisible d'après le code d'offre (les codes réseau de Boxtal ne le sont pas).
 const CARRIERS = { CHRP: 'Chronopost', MONR: 'Mondial Relay', POFR: 'Colissimo', COPR: 'Colis Privé', SOGP: 'Relais Colis',
@@ -31,7 +77,8 @@ export function boxtalKeys(env) {
 
 // État de Boxtal pour cette invocation : réglage du fondateur (D1) + clés présentes + environnement.
 export function boxtalStatus(env, settings = {}) {
-  if (env?.ENVIRONMENT === 'production') return { ready: false, mode: 'off', reason: 'production_refused' };
+  if (env?.ENVIRONMENT === 'production') return { ready: false, mode: 'off', keys: false, reason: 'production_refused' };
+  if (!sandboxAllowed(env)) return { ready: false, mode: 'off', keys: false, reason: 'environment_refused' };
   const keys = Boolean(boxtalKeys(env));
   if (settings.boxtal_mode !== 'sandbox') return { ready: false, mode: 'off', keys, reason: 'off' };
   if (!keys) return { ready: false, mode: 'sandbox', keys, reason: 'keys_missing' };
@@ -86,6 +133,7 @@ const retryAfterOf = (response) => {
 };
 
 export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) {
+  if (!sandboxAllowed(env)) return null;
   const keys = boxtalKeys(env);
   if (!keys) return null;
   const authorization = `Basic ${btoa(`${keys.access}:${keys.secret}`)}`;
@@ -100,7 +148,8 @@ export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) 
     const url = `${base}${path}${qs ? `?${qs}` : ''}`;
     let response;
     try {
-      response = await transport(url, { method, signal: AbortSignal.timeout(timeout),
+      // Aucune redirection suivie : une autre adresse ne recevrait jamais les clés.
+      response = await transport(url, { method, signal: AbortSignal.timeout(timeout), redirect: 'manual',
         headers: { Authorization: authorization, Accept: accept, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined });
     } catch (cause) {
@@ -109,13 +158,18 @@ export function createBoxtal(env, { transport = fetch, timeoutMs = 8000 } = {}) 
       const code = cause?.name === 'TimeoutError' || cause?.name === 'AbortError' ? 'timeout' : 'network';
       throw new BoxtalError(SAFE.has(method) ? 'transient' : 'uncertain', { code });
     }
-    let text;
+    if ((response.status >= 300 && response.status < 400) || response.type === 'opaqueredirect') {
+      await response.body?.cancel().catch(() => {});
+      throw new BoxtalError(SAFE.has(method) ? 'transient' : 'uncertain', { status: response.status || null, code: 'redirect' });
+    }
+    let bytes;
     try {
-      text = await response.text();
+      bytes = await readCapped(response.body, MAX_BODY);
     } catch {
       throw new BoxtalError(SAFE.has(method) ? 'transient' : 'uncertain', { status: response.status, code: 'body_lost' });
     }
-    if (text.length > MAX_BODY) throw new BoxtalError(SAFE.has(method) ? 'transient' : 'uncertain', { status: response.status, code: 'body_too_large' });
+    if (bytes === null) throw new BoxtalError(SAFE.has(method) ? 'transient' : 'uncertain', { status: response.status, code: 'body_too_large' });
+    const text = new TextDecoder().decode(bytes);
     if (accept !== 'application/json') {
       if (!response.ok) throw classify(method, response.status, null, retryAfterOf(response));
       return text;
@@ -229,32 +283,46 @@ const textOf = (xml, ...path) => {
   }
   return node === null ? null : decode(node).trim().slice(0, 120);
 };
+// Montant strict : chiffres, au plus 4 décimales ; absent, vide ou mal formé = inconnu (jamais zéro).
+// Conversion décimale exacte (aucune erreur d'arrondi binaire), demi-centime arrondi au centime supérieur.
 const cents = (v) => {
-  const n = Number(String(v ?? '').replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 && n < 10000 ? Math.round(n * 100) : null;
+  if (typeof v !== 'string' || !/^\d{1,4}(?:[.,]\d{1,4})?$/.test(v.trim())) return null;
+  const [whole, fraction = ''] = v.trim().replace(',', '.').split('.');
+  return Number(whole) * 100 + Math.round(Number(`${fraction}0000`.slice(0, 4)) / 100);
 };
 
+// Une offre n'est retenue que si ses deux montants sont présents et valides, en euros (devise écrite
+// EUR dans la réponse), et si le TTC n'est pas inférieur au HT : une réponse incomplète ou dans une
+// autre devise n'est jamais comparée au tarif client. `rejected` : nombre d'offres écartées.
 export function parseQuote(xml) {
   if (typeof xml !== 'string' || xml.length > 400_000) throw new BoxtalError('transient', { code: 'invalid_quote' });
   if (/^\s*(<\?xml[^>]*>\s*)?<error[\s>]/.test(xml)) {
     throw new BoxtalError('rejected', { code: shortCode(textOf(xml, 'error', 'code')) ?? 'quote_error' });
   }
   const offers = [];
+  let rejected = 0;
   const re = /<offer>([\s\S]*?)<\/offer>/g;
   let m;
   while ((m = re.exec(xml)) && offers.length < 80) {
     const block = m[1];
     const carrier = textOf(block, 'operator', 'code');
     const service = textOf(block, 'service', 'code');
-    if (!carrier || !service || !/^[A-Z]{4}$/.test(carrier) || !/^[A-Za-z0-9]{2,40}$/.test(service)) continue;
+    if (!carrier || !service || !/^[A-Z]{4}$/.test(carrier) || !/^[A-Za-z0-9]{2,40}$/.test(service)) {
+      rejected += 1;
+      continue;
+    }
     const ht = cents(textOf(block, 'price', 'tax-exclusive'));
     const ttc = cents(textOf(block, 'price', 'tax-inclusive'));
-    if (ht === null || ttc === null) continue;
+    const currency = textOf(block, 'price', 'currency');
+    if (ht === null || ttc === null || currency?.toUpperCase() !== 'EUR' || ttc < ht) {
+      rejected += 1;
+      continue;
+    }
     offers.push({ code: `${carrier}-${service}`, carrier: textOf(block, 'operator', 'label') ?? carrierName(carrier),
       service: textOf(block, 'service', 'label') ?? service, ht_cents: ht, ttc_cents: ttc,
       collection: shortCode(textOf(block, 'collection', 'type', 'code')), delivery: shortCode(textOf(block, 'delivery', 'type', 'code')) });
   }
-  return offers;
+  return Object.defineProperty(offers, 'rejected', { value: rejected, enumerable: false });
 }
 
 // ---------- webhooks ----------

@@ -350,6 +350,13 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 
 **Ce qu'il reste à faire.** Le bloc A lance d'abord le test D1 strict seul, dans une copie neuve. Si un journal apparaît, envoie-le-moi. Le transport D1 local sur ton PC reste **validé sous réserve** jusqu'à une exécution sans avertissement ou une cause identifiée.
 
+**Mise à jour du 29 novembre** (journal de ton PC sur `c9bbf2b` : t01 en échec, 99 `ECONNRESET` pendant t01, 131 dans la suite ; `test:review:d1` réussi seul). Détail : `docs/CORRECTIONS-BOXTAL-CLAUDE.md`, section 10.
+
+- Miniflare 5 ouvre une connexion locale par requête D1 simultanée, sans limite : jusqu'à 200 requêtes en vol et 398 connexions pendant t01.
+- Cause la plus probable : Windows plafonne la file des connexions en attente (environ 200) et réinitialise les suivantes, surtout quand sept fichiers de test tournent ensemble sur 8 processeurs. Non reproduit sous Linux ni par la CI Windows.
+- Le banc envoie désormais au plus 16 requêtes D1 simultanées au moteur local ; les autres attendent leur tour. Scénarios (200 et 300 clients simultanés), erreurs comptées et assertions inchangés ; aucun réessai. Mesuré sur t01 : 45 connexions au lieu de 398, même durée.
+- `SAYLESS_D1_SLOTS=0` rétablit l'ancien comportement pour comparer ; `SAYLESS_D1_TRACE=1` affiche le pic.
+
 ## 8. Codes affichés et quoi faire
 
 | Code | Ce que ça veut dire | Que faire |
@@ -389,7 +396,7 @@ Work a donné un **GO pour la recette TEST**, avec une réserve sur les diagnost
 
 Base D1, secrets, sauvegardes, Face ID et codes de secours sont conservés :
 
-- La base n'est pas recréée. Les migrations manquantes parmi `0009` à `0012` n'ajoutent que des tables, des colonnes et des réglages par défaut (`0012` : expéditions Boxtal, coupées par défaut).
+- La base n'est pas recréée. Les migrations manquantes parmi `0009` à `0013` n'ajoutent que des tables, des colonnes et des réglages par défaut (`0012` : expéditions Boxtal, coupées par défaut ; `0013` : corrections du contre-audit Boxtal, Boxtal toujours coupé).
 - Les secrets ne sont ni régénérés ni renvoyés : Discord, Stripe TEST, Resend et clés VAPID restent en place.
 - Les réglages faits avec `reglage` sont conservés.
 - Les sauvegardes, les appareils Face ID et les codes de secours ne sont pas touchés.
@@ -416,7 +423,7 @@ Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des 
   if ($LASTEXITCODE -ne 0) { throw 'Installation incomplète' }
   npm.cmd run test:review:d1
   if ($LASTEXITCODE -ne 0) { throw "Transport D1 en échec : envoie-moi le dossier $copie\.journaux-tests" }
-  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test:review:apple', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
+  foreach ($suite in 'test:review:push', 'test:review:push2', 'test:review:push3', 'test:review:apple', 'test:review:boxtal', 'test', 'test:review', 'test:review:v13', 'test:review:v14', 'test:review:risks', 'test:webauthn:bibliotheque') {
     npm.cmd run $suite
     if ($LASTEXITCODE -ne 0) { throw "Suite en échec : $suite" }
   }
@@ -492,3 +499,4 @@ Il n'affiche que des codes, des nombres et des dates : aucune adresse, aucune cl
 
 - **Le code :** `npx.cmd wrangler rollback -c ops/wrangler.test.local.toml` (confirmation demandée). L'ancien code fonctionne avec la base migrée, car les migrations sont additives.
 - **La base :** `npx.cmd wrangler d1 time-travel restore sayless-test --bookmark=<point noté> -c ops/wrangler.test.local.toml`. Elle revient à l'instant d'avant les migrations ; tout ce qui a été écrit depuis est perdu.
+- **Après un retour arrière de la base :** les bordereaux Sandbox créés depuis le point noté ne sont plus connus. Ce retour se fait chez Cloudflare, sans la barrière de restauration du code : laisse Boxtal coupé et compare les commandes avec le tableau de bord du Sandbox avant de le réactiver.

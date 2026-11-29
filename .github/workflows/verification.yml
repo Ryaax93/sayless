@@ -78,6 +78,9 @@ jobs:
       - name: Contre-audit Apple Push de Work (c8e9a33, trois contrôles)
         if: ${{ !cancelled() }}
         run: npm run test:review:apple
+      - name: Contre-audit Boxtal de Work (c9bbf2b, seize contrôles dont les dix critères BX-R)
+        if: ${{ !cancelled() }}
+        run: npm run test:review:boxtal
       - name: Transport D1 strict (130 réponses de webhook, aucune erreur locale)
         if: ${{ !cancelled() }}
         run: npm run test:review:d1

@@ -16,7 +16,7 @@ import { publishTerms } from '../../backend/src/terms.mjs';
 
 const MIGRATIONS = ['0001_commerce.sql', '0002_catalog_drop01.sql', '0003_decisions_fondateur.sql', '0004_studio_auth.sql',
   '0005_revue_work.sql', '0006_studio_ecrans.sql', '0007_intentions_cgv.sql', '0008_envois_rapprochement.sql', '0009_notifications_fiables.sql', '0010_destinations_reception.sql',
-  '0011_jeton_vapid_tentatives.sql', '0012_boxtal_sandbox.sql'];
+  '0011_jeton_vapid_tentatives.sql', '0012_boxtal_sandbox.sql', '0013_boxtal_corrections.sql'];
 // Texte de CGV de TEST uniquement (jamais publié) : sert à vérifier la version signée dans le devis.
 export const TEST_TERMS = { version: '2026-11', body: `CGV DE TEST — document fictif utilisé par les essais automatiques. ${'Clause de test. '.repeat(20)}` };
 export const TEST_LINK = { id: 'plink_test', price: 'price_test_lien' };
@@ -53,7 +53,56 @@ export async function startDatabases() {
   // Appels directs au jeton VAPID sans `env.DB` (tests du contre-audit) : une vraie base D1 locale,
   // partagée par tous les contextes du fichier comme la liaison DB l'est par les instances du Worker.
   // Migrée au premier usage seulement.
-  setVapidStore(lazyDatabase(() => mf.getD1Database('VAPID')));
+  setVapidStore(lazyDatabase(async () => bounded(await mf.getD1Database('VAPID'))));
+}
+
+// Connexions au moteur D1 local bornées. Miniflare envoie chaque requête SQL simultanée sur sa propre
+// connexion TCP vers workerd (pool undici sans limite) : 200 clients simultanés ouvrent environ 200
+// connexions d'un coup. Sous Windows chargé (fichiers de test en parallèle), la file d'écoute locale
+// déborde et le système coupe ces connexions (ECONNRESET, journal du 29 novembre : ×99 pendant t01,
+// alors que le même scénario passe seul). D1 exécute de toute façon une requête à la fois : au plus
+// ENGINE_SLOTS requêtes partent ensemble vers le moteur, les suivantes attendent leur tour en mémoire,
+// dans l'ordre d'arrivée. Les scénarios ne changent pas (mêmes clients simultanés côté application,
+// mêmes assertions), et rien n'est réessayé ni masqué : une coupure remonte au code testé et au journal.
+// SAYLESS_D1_SLOTS=0 : sans limite (comportement antérieur), pour reproduire le problème de Windows.
+// SAYLESS_D1_TRACE=1 : pic de requêtes simultanées et d'attente affiché en fin de fichier.
+const ENGINE_SLOTS = process.env.SAYLESS_D1_SLOTS === '0' ? Infinity : Number(process.env.SAYLESS_D1_SLOTS) > 0 ? Number(process.env.SAYLESS_D1_SLOTS) : 16;
+const gate = { active: 0, waiting: [], peak: 0, queued: 0, peakQueued: 0 };
+async function slot(run) {
+  if (gate.active < ENGINE_SLOTS) {
+    gate.active += 1;
+  } else {
+    gate.queued += 1;
+    gate.peakQueued = Math.max(gate.peakQueued, gate.queued);
+    await new Promise((resolve) => gate.waiting.push(resolve)); // la place est transmise par celui qui la libère
+    gate.queued -= 1;
+  }
+  gate.peak = Math.max(gate.peak, gate.active);
+  try {
+    return await run();
+  } finally {
+    const next = gate.waiting.shift();
+    if (next) next();
+    else gate.active -= 1;
+  }
+}
+export const engineGate = () => ({ slots: Number.isFinite(ENGINE_SLOTS) ? ENGINE_SLOTS : 'illimité', peak: gate.peak, peak_queued: gate.peakQueued, active: gate.active, queued: gate.queued });
+// Base D1 locale dont chaque requête (ou lot) passe par le guichet ci-dessus ; même interface.
+export function bounded(db) {
+  const wrap = (stmt, text) => ({
+    inner: stmt,
+    text,
+    bind: (...a) => wrap(stmt.bind(...a), text),
+    first: (...a) => slot(() => watchEngine(stmt.first(...a), text)),
+    all: (...a) => slot(() => watchEngine(stmt.all(...a), text)),
+    run: (...a) => slot(() => watchEngine(stmt.run(...a), text)),
+    raw: (...a) => slot(() => watchEngine(stmt.raw(...a), text)),
+  });
+  return {
+    prepare: (text) => wrap(db.prepare(text), text),
+    batch: (stmts) => slot(() => watchEngine(db.batch(stmts.map((s) => s.inner ?? s)), stmts.map((s) => s.text ?? '').find(Boolean) ?? 'lot')),
+    exec: (text) => slot(() => watchEngine(db.exec(text), text)),
+  };
 }
 // Base migrée à la première requête (préparation, lecture ou lot), sinon jamais ouverte.
 function lazyDatabase(open) {
@@ -74,7 +123,10 @@ function lazyDatabase(open) {
 // résultat métier. Jamais réessayés ni masqués : l'erreur remonte au code testé, elle est comptée,
 // et chaque occurrence est notée dans un journal technique (fichier de test, opération SQL sans
 // aucune valeur, endroit de l'appel, chaîne complète des causes réseau, versions), pour qu'un
-// avertissement sur un PC puisse être expliqué au lieu d'être supposé.
+// avertissement sur un PC puisse être expliqué au lieu d'être supposé. Notée une seule fois, au
+// plus près du moteur (guichet `bounded`), même si l'erreur traverse ensuite d'autres enveloppes.
+const COUNTED = Symbol('échec du moteur déjà compté');
+const watchEngine = (promise, sqlText = null) => promise.catch((error) => { engineFailure(error, sqlText); throw error; });
 const engineFailures = new Map();
 const engineJournal = [];
 const started = Date.now();
@@ -89,11 +141,13 @@ const causes = (error) => {
 const callSite = () => (new Error().stack ?? '').split('\n').map((l) => l.trim())
   .find((l) => /tests[\/\\](backend|review)[\/\\](?!helpers)/.test(l))?.replace(/^at /, '').replace(/^.*[\/\\](tests[\/\\])/, '$1') ?? null;
 export const engineFailure = (error, sqlText = null) => {
+  if (error && typeof error === 'object' && error[COUNTED]) return error[COUNTED];
   const chain = causes(error);
   const pattern = /EADDRINUSE|EADDRNOTAVAIL|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|UND_ERR_[A-Z_]+|fetch failed|other side closed|socket/i;
   // Cause la plus profonde d'abord (ECONNRESET plutôt que « fetch failed ») : c'est elle qui explique.
   const code = [...chain].reverse().map((c) => (pattern.test(c.code ?? '') ? c.code : pattern.exec(c.message)?.[0])).find(Boolean);
   if (code) {
+    if (error && typeof error === 'object') error[COUNTED] = code;
     engineFailures.set(code, (engineFailures.get(code) ?? 0) + 1);
     if (engineJournal.length < 500) {
       engineJournal.push({ ms: Date.now() - started, code, operation: sqlText ? String(sqlText).trim().split(/\s+/).slice(0, 3).join(' ') : 'lot', where: callSite(), causes: chain });
@@ -106,6 +160,7 @@ export async function stopDatabases() {
   setVapidStore(null);
   await mf?.dispose();
   if (blockedNetwork.length) console.error(`\n[banc] Appels réseau externes bloqués : ${[...new Set(blockedNetwork)].join(', ')} (×${blockedNetwork.length}).`);
+  if (process.env.SAYLESS_D1_TRACE === '1') console.error(`\n[banc] Guichet D1 : ${JSON.stringify(engineGate())}`);
   if (engineFailures.size) {
     const file = (process.argv.find((a) => /\.test\.mjs$/.test(a)) ?? 'suite').replace(/^.*[\/\\]/, '');
     const dir = new URL('../../.journaux-tests/', import.meta.url);
@@ -113,7 +168,7 @@ export async function stopDatabases() {
     const { mkdirSync, writeFileSync } = await import('node:fs');
     mkdirSync(dir, { recursive: true });
     const head = { fichier: file, node: process.version, plateforme: `${process.platform} ${process.arch}`, systeme: `${type()} ${release()}`,
-      processeurs: availableParallelism(), miniflare: MINIFLARE_VERSION, summary: engineFailureSummary() };
+      processeurs: availableParallelism(), miniflare: MINIFLARE_VERSION, summary: engineFailureSummary(), guichet: engineGate() };
     writeFileSync(target, [head, ...engineJournal].map((x) => JSON.stringify(x)).join('\n') + '\n');
     console.error(`\n[banc] Moteur D1 local : échecs de connexion dans ${file} (${engineFailureSummary()}). Cause d’environnement`
       + ' (ports locaux, charge de la machine), à distinguer d’un défaut métier, mais validation SOUS RÉSERVE du transport local.'
@@ -147,7 +202,7 @@ export async function migrate(db, files = WITHOUT_CATALOG) {
 }
 export async function emptyDatabase() {
   if (next >= SLOTS) throw new Error('plus de base de test disponible');
-  return mf.getD1Database(`DB${next++}`);
+  return bounded(await mf.getD1Database(`DB${next++}`));
 }
 
 // Base « débranchable » : simule une panne D1, ou une réponse perdue après validation d'un lot

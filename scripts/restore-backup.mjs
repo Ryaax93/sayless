@@ -36,6 +36,10 @@ try {
     const waiting = Object.values(await db.prepare(`SELECT COUNT(*) AS n FROM outbox WHERE channel = 'email' AND status IN ('pending', 'sending')`).first())[0];
     if (waiting) console.log(`E-mails non confirmés dans la copie : ${waiting}. Après une vraie restauration, ils repartent dans les 23 h suivant la copie, sinon ils passent « à vérifier » dans STUDIO.`);
   }
+  if (dump.tables.shipping_labels) {
+    const blocked = Object.values(await db.prepare(`SELECT COUNT(*) AS n FROM shipping_labels WHERE state = 'uncertain' AND error_code = 'restored_backup'`).first())[0];
+    if (blocked) console.log(`Expéditions : ${blocked} commande(s) « à vérifier ». Un bordereau a pu être acheté après la copie : aucun nouveau bordereau pour elles avant ta décision dans STUDIO, après recherche dans Boxtal.`);
+  }
   const all = [...problems, ...after];
   if (all.length) {
     console.error(`ÉCHEC du contrôle : ${all.join(' ; ')}`);

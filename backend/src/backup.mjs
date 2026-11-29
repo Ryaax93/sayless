@@ -16,6 +16,7 @@
 import { b64url, batch, fromB64url, getSettings, sha256Hex, sql } from './lib.mjs';
 import { invariants } from './stock.mjs';
 import { markRestoredEmails, parisClock } from './notify.mjs';
+import { restoreShippingBarrier } from './shipping.mjs';
 
 const internal = (name) => name.startsWith('sqlite_') || name.startsWith('_cf_') || name === 'd1_migrations';
 // Tables copiées sans leurs lignes : jeton VAPID (droit d'envoi de 12 h au plus, jamais dans une
@@ -82,7 +83,10 @@ export function checkDump(dump) {
 // stock ne doivent pas rejouer les mouvements déjà appliqués). Par lots : peu de requêtes.
 // `createdAt` (instant de la copie) : les e-mails non confirmés de la copie ont pu partir depuis ;
 // leur protection contre les doublons est datée au plus tard de la copie (markRestoredEmails).
-export async function restoreDatabase(db, dump, { chunk = 200, createdAt = null } = {}) {
+// Expéditions : un bordereau a pu être acheté après la copie ; toute commande encore expédiable sans
+// bordereau actif est mise « à vérifier » (restoreShippingBarrier) : aucun second achat avant le
+// rapprochement avec Boxtal par le fondateur. `now` : instant de la restauration (tests).
+export async function restoreDatabase(db, dump, { chunk = 200, createdAt = null, now = Math.floor(Date.now() / 1000) } = {}) {
   const tables = dump.objects.filter((x) => x.type === 'table');
   if (tables.length) await db.batch(tables.map((o) => db.prepare(o.sql)));
   for (const [name, rows] of Object.entries(dump.tables)) {
@@ -97,6 +101,7 @@ export async function restoreDatabase(db, dump, { chunk = 200, createdAt = null 
   const rest = dump.objects.filter((x) => x.type !== 'table');
   if (rest.length) await db.batch(rest.map((o) => db.prepare(o.sql)));
   if (createdAt && dump.tables.outbox?.length && 'uncertain_since' in dump.tables.outbox[0]) await markRestoredEmails(db, createdAt);
+  await restoreShippingBarrier(db, now);
   return invariants(db);
 }
 

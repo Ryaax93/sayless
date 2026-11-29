@@ -2,7 +2,7 @@
 // Lecture : session valide. Écriture sensible (stock, argent, réglages, données personnelles,
 // appareils) : confirmation Face ID de moins de 5 minutes (requireStepUp). Tout est journalisé.
 // Aucune donnée inventée : un chiffre inconnu est renvoyé `null` et l'écran l'affiche comme tel.
-import { all, audit, batch, fail, getSettings, iso, json, one, pad4, sql } from './lib.mjs';
+import { ApiError, all, audit, batch, fail, getSettings, iso, json, one, pad4, sql } from './lib.mjs';
 import { piiReady, openPayload, readJson } from './security.mjs';
 import { adjustStock, invariants, recordInventory } from './stock.mjs';
 import { stripeMode, stripeReady } from './stripe.mjs';
@@ -611,7 +611,7 @@ export async function handleStudio(request, ctx, { route, url, session, settings
           ...(stuck ? [`${stuck} e-mail(s) client à mettre en file (nouvel essai automatique)`] : [])].join(' ; ') },
         backupCheck({ error: settings.backup_last_error, verified, now, configured: Boolean(ctx.BACKUPS && ctx.BACKUP_PUBLIC_KEY), kept: backups?.length ?? null }),
         { name: 'Conservation des données', state: settings.retention_enabled === '1' ? 'ok' : 'wait', detail: settings.retention_enabled === '1' ? 'Purge automatique active' : 'Purge coupée, en attente de ta validation des durées' },
-        await shippingHealth(ctx, settings),
+        await shippingHealth(ctx, settings, { callbackUrl: `${config.origin}/webhooks/boxtal` }),
       ];
       return json({ checks, readiness: ready, uncertain, outbox: failures, environment: ctx.ENVIRONMENT ?? 'local', origins: { shop: ctx.PUBLIC_ORIGIN ?? null, studio: config.origin } });
     }
@@ -689,7 +689,6 @@ export async function handleStudio(request, ctx, { route, url, session, settings
     // Abonnements aux webhooks (bordereau prêt, suivi) vers ce Worker : Face ID.
     case 'POST /api/admin/shipping/subscribe': {
       requireStepUp();
-      if (!boxtalStatus(ctx, settings).ready) throw fail('not_configured');
       return json({ ...(await ensureSubscriptions(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` })),
         overview: await shippingOverview(ctx, deps, { callbackUrl: `${config.origin}/webhooks/boxtal` }) });
     }
@@ -928,10 +927,11 @@ async function testLabelRoutes(request, ctx, { id, action, requireStepUp, deps, 
       return json(await labelDocument(ctx, deps, { labelId: id }));
     case 'refresh': {
       const current = await labelFor(ctx.db, { labelId: id });
-      if (!deps.boxtal || !['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
+      if (!['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
       try {
         await refreshLabel(ctx, deps, current);
-      } catch {
+      } catch (error) {
+        if (error instanceof ApiError) throw error; // Boxtal coupé ou non configuré : dit tel quel
         throw fail('service_unavailable');
       }
       return json({ overview: await overview() });
@@ -1003,10 +1003,11 @@ async function orderRoutes(request, ctx, { method, id, action, requireStepUp, de
     // Relève immédiate du bordereau et du suivi chez Boxtal (lecture seule).
     case '/label-refresh': {
       const current = await latestLabel(ctx.db, id);
-      if (!deps.boxtal || !current || !['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
+      if (!current || !['created', 'cancel_requested'].includes(current.state)) throw fail('label_not_ready');
       try {
         await refreshLabel(ctx, deps, current);
-      } catch {
+      } catch (error) {
+        if (error instanceof ApiError) throw error; // Boxtal coupé ou non configuré : dit tel quel
         throw fail('service_unavailable');
       }
       return json({ order: await orderDetail(ctx, id) });

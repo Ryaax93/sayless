@@ -17,7 +17,7 @@ import { pushSender } from './push.mjs';
 import { termsDocument } from './terms.mjs';
 import { processMailIntents } from './intents.mjs';
 import { createBudget, meteredClient, meteredDb, meteredTransport } from './budget.mjs';
-import { boxtalKeys, boxtalStatus, createBoxtal, verifyBoxtalSignature } from './boxtal.mjs';
+import { boxtalKeys, boxtalStatus, createBoxtal, readCapped, sandboxAllowed, verifyBoxtalSignature } from './boxtal.mjs';
 import { applyBoxtalEvent, boxtalRelays, pollShipments, pruneRelayCache, sweepLabels } from './shipping.mjs';
 
 // Contexte d'exécution : liaisons Cloudflare + dépendances injectables (horloge, Stripe, relais).
@@ -190,9 +190,14 @@ export async function handleOps(request, env, options = {}) {
   // (Boxtal attend 2 s et renvoie jusqu'à 10 fois en 24 h) ; un événement d'une commande inconnue
   // est accepté et noté, sans effet. Aucune donnée de client lue ni écrite ici.
   if (request.method === 'POST' && url.pathname === '/webhooks/boxtal') {
+    // Garde d'environnement AVANT toute lecture ou écriture : en production ou dans un environnement
+    // inconnu, un événement du Sandbox (même bien signé, même sur une référence connue) est refusé.
+    if (!sandboxAllowed(env)) return json({ error: env.ENVIRONMENT === 'production' ? 'production_refused' : 'environment_refused' }, 403);
     if (!env.BOXTAL_WEBHOOK_SECRET) return json({ error: 'not_configured' }, 503);
-    const raw = await request.arrayBuffer();
-    if (raw.byteLength > 65536) return json({ error: 'payload_too_large' }, 413);
+    // Corps borné : taille annoncée vérifiée d'abord, puis lecture par morceaux arrêtée à 64 Kio.
+    if (Number(request.headers.get('Content-Length') ?? 0) > 65536) return json({ error: 'payload_too_large' }, 413);
+    const raw = await readCapped(request.body, 65536);
+    if (raw === null) return json({ error: 'payload_too_large' }, 413);
     if (!(await verifyBoxtalSignature(raw, request.headers.get('x-bxt-signature'), env.BOXTAL_WEBHOOK_SECRET))) {
       return json({ error: 'invalid_signature' }, 401);
     }
@@ -205,7 +210,7 @@ export async function handleOps(request, env, options = {}) {
     }
     const counted = budgetedContext(env, options);
     try {
-      return json({ received: true, ...(await applyBoxtalEvent(counted.ctx, counted.deps, event, await sha256Hex(text))) });
+      return json({ received: true, ...(await applyBoxtalEvent(counted.ctx, counted.deps, event, await sha256Hex(text), { callbackUrl: `${url.origin}${url.pathname}` })) });
     } catch {
       return json({ error: 'retry_later' }, 500); // Boxtal renverra l'événement
     }
@@ -263,8 +268,8 @@ export async function runScheduled(env, options = {}) {
   // E-mails clients dont la mise en file a échoué (V13-B1) : 3 au plus par minute (budget de requêtes).
   // Expéditions Boxtal (Sandbox), seulement si ses clés sont saisies : bordereau resté « en cours »
   // (Worker arrêté pendant l'appel) mis « à vérifier » ; relève de secours du suivi toutes les 10 min ;
-  // cache des points relais allégé une fois par heure.
-  if (boxtalKeys(env)) {
+  // cache des points relais allégé une fois par heure. Jamais hors des environnements autorisés.
+  if (boxtalKeys(env) && sandboxAllowed(env)) {
     await step('labels', () => sweepLabels(ctx, deps));
     if (minute % 10 === 3) await step('tracking', () => pollShipments(ctx, deps));
     if (minute === 20) await step('relay_cache', () => pruneRelayCache(ctx, deps));

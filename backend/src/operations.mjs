@@ -44,6 +44,29 @@ const RANK = { label: 0, in_transit: 1, available_at_relay: 2, delivered: 3, ret
 const RANK_SQL = (c) => `CASE ${c} WHEN 'label' THEN 0 WHEN 'in_transit' THEN 1 WHEN 'available_at_relay' THEN 2
   WHEN 'delivered' THEN 3 WHEN 'returned' THEN 3 END`;
 
+// Texte de la notification d'une étape de suivi (Discord, iPhone, centre de STUDIO), sans donnée de
+// client ; en point relais, « livré » signifie « retiré ».
+export function trackingNoticeFor(status, { method, name }) {
+  const texts = {
+    in_transit: ['parcel_shipped', `Colis ${name} expédié`, 'Pris en charge par le transporteur.'],
+    available_at_relay: ['parcel_at_relay', `Colis ${name} disponible en point relais`, 'En attente de retrait par le client.'],
+    delivered: method === 'relay'
+      ? ['parcel_picked_up', `Colis ${name} retiré`, 'Le client a retiré son colis au point relais.']
+      : ['parcel_delivered', `Colis ${name} livré`, 'Livraison confirmée par le transporteur.'],
+    returned: ['parcel_returned', `Colis ${name} retourné`, 'Retour à l’expéditeur : contrôle à prévoir.'],
+  };
+  const [kind, title, body] = texts[status];
+  return { kind, title, body, level: status === 'returned' ? 'warning' : 'info' };
+}
+// Étape de suivi de la ligne de compatibilité (shipments), à placer dans le lot de l'appelant ; les
+// statuts n'avancent que dans un sens. `when` : condition SQL supplémentaire (transition appliquée).
+export function shipmentTrackingStatement(db, { orderId, status, now, when = null }) {
+  if (!(status in RANK)) throw fail('invalid_request');
+  return sql(db, `UPDATE shipments SET tracking = ?, tracking_at = ?, updated_at = ?
+    WHERE order_id = ? AND label_status = 'bought' AND ${RANK_SQL('tracking')} < ${RANK_SQL('?')} AND ${when?.sql ?? '1'}`,
+  status, now, now, orderId, status, ...(when?.binds ?? []));
+}
+
 // Les statuts n'avancent que dans un sens ; en point relais, « livré » signifie « retiré ».
 // Statut déjà atteint : la notification n'est émise que si elle manque (traitement précédent arrêté
 // entre la mise à jour et la notification, base indisponible ; le transporteur renvoie l'événement).
@@ -59,17 +82,9 @@ export async function trackingUpdate(env, orderId, status, deps) {
     WHERE s.order_id = ?`, orderId);
   if (!row || (!changed && (row.tracking !== status || row.label_status !== 'bought'))) return 0;
   const name = row.number ? pad4(row.number) : row.reference;
-  const texts = {
-    in_transit: ['parcel_shipped', `Colis ${name} expédié`, 'Pris en charge par le transporteur.'],
-    available_at_relay: ['parcel_at_relay', `Colis ${name} disponible en point relais`, 'En attente de retrait par le client.'],
-    delivered: row.method === 'relay'
-      ? ['parcel_picked_up', `Colis ${name} retiré`, 'Le client a retiré son colis au point relais.']
-      : ['parcel_delivered', `Colis ${name} livré`, 'Livraison confirmée par le transporteur.'],
-    returned: ['parcel_returned', `Colis ${name} retourné`, 'Retour à l’expéditeur : contrôle à prévoir.'],
-  };
-  const [kind, title, body] = texts[status];
+  const { kind, title, body, level } = trackingNoticeFor(status, { method: row.method, name });
   if (!changed && await one(db, 'SELECT 1 AS x FROM notifications WHERE kind = ? AND ref = ?', kind, orderId)) return 0;
-  await deps.notify({ kind, ref: orderId, level: status === 'returned' ? 'warning' : 'info', title, body });
+  await deps.notify({ kind, ref: orderId, level, title, body });
   return changed ? 1 : 0;
 }
 

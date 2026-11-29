@@ -1,5 +1,25 @@
 # Journal des modifications
 
+## 2026-11-29 — Claude : corrections Boxtal BX-R1 à BX-R7
+
+Mission du fondateur du 29 novembre à 13 h 14, après le verdict NO GO de Work sur `c9bbf2b`. Base : `441901c` (branche de Work reprise telle quelle). Détail : `docs/CORRECTIONS-BOXTAL-CLAUDE.md` ; `docs/BOXTAL.md` mis à jour ; `docs/AUDIT-V2-CLAUDE.md`, section 19.
+
+- **Les dix critères BX-R de Work passent**, fichiers de Work inchangés (assertions, simulateur, aides). BX-A1 à BX-A6 et B01 à B23 passent, inchangés.
+- **BX-R1, environnement :** en production et dans tout environnement inconnu (autorisés : `staging`, `test`, `local`, ou non déclaré), webhook refusé (403) avant toute lecture ou écriture, aucun client Boxtal, aucune étape planifiée Boxtal. **« Coupé »** défini et vérifié côté serveur, route par route : seul « Vérifier la connexion » appelle Boxtal ; les webhooks des colis déjà créés restent appliqués.
+- **BX-R2, reprise D1 :** chaque transition d'un bordereau est écrite avec toutes ses suites (journal, expédition, étapes, e-mail, notifications Discord et iPhone) dans un seul lot D1 (`transition()`, `notify.statements()`). Création, refus, balayage, décision, annulation, bordereau prêt, rattachement par webhook, suivi.
+- **BX-R3, suivi :** ordre par la date du transporteur, rangs de progression si la date manque ou est égale, états finals intangibles, écriture gardée par une version (`rev`, quatre essais puis 500). Aucun e-mail « en route » tardif ; annulation seulement avant dépôt, vérifiée par la base.
+- **BX-R4, abonnements :** table `boxtal_subscriptions` (empreintes seulement), bail de 60 s, liste de Boxtal relue après le bail, `ACTIVE` exigé ; `SUSPENDED`, doublons et secret changé signalés (409) ; abonnement retrouvé « secret à confirmer » jusqu'au premier webhook signé.
+- **BX-R5, devis :** euro explicite, montants valides lus exactement en centimes, HT ≤ TTC ; offres écartées comptées dans la simulation. Tarifs client inchangés (4,90 € / 8,50 €).
+- **BX-R6, incidents :** identité gardée en base (`incident_seq`, `incident_key`) ; un incident relu n'alerte plus, un nouvel incident réel alerte une fois.
+- **BX-R7, restauration :** commandes encore expédiables mises « à vérifier » (`restored_backup`) ; aucun achat avant ta décision sous Face ID ; `scripts/restore-backup.mjs` affiche leur nombre.
+- **Durcissements :** redirections du client Boxtal refusées ; corps lus par morceaux et bornés (webhook 64 Kio, réponses 512 Kio).
+- **Migration additive `0013_boxtal_corrections.sql`** : colonnes de bordereau (version, marque, date du transporteur, incidents) et table des abonnements ; Boxtal reste coupé.
+- **Windows (`ECONNRESET` pendant t01 sur ton PC) :** cause la plus probable, la file des connexions en attente de Windows dépassée par les connexions locales de Miniflare (jusqu'à 398 pendant t01). Le banc envoie au plus 16 requêtes D1 simultanées au moteur local (`tests/backend/helpers.mjs`) ; scénarios, erreurs comptées et assertions inchangés, aucun réessai. `SAYLESS_D1_SLOTS`, `SAYLESS_D1_TRACE` pour comparer. À confirmer sur ton PC.
+- **Tests :** BC01 à BC09 (`tests/backend/boxtal-corrections.test.mjs`, dans `test:backend`) ; `npm run test:review:boxtal` (seize contrôles de Work) en CI Linux et Windows et dans le bloc A.
+- **Documentation :** `BOXTAL.md` (sources officielles vérifiées par Work, « Coupé », ordre du suivi, incidents, abonnements, devis, restauration, limite Cloudflare de 64 Mio non compressés, colis déclaré par le fondateur), `DONNEES-ET-SAUVEGARDES.md`, `NOTIFICATIONS-PUSH.md` (section 7), `backend/README.md`.
+- **Non testé :** le vrai Sandbox Boxtal, l'éligibilité de Chrono2ShopDirect, le devis v1 avec les clés v3, la signature réelle, l'acquittement en 2 s et le temps de calcul hébergés, la correction Windows sur ton PC.
+- Aucun déploiement ni fusion, aucun achat. Rien sur `main`, `v2`, la boutique publique, les prix, le stock, les dépendances, Stripe réel ou Boxtal production.
+
 ## 2026-11-29 — Work : contre-audit indépendant Boxtal Sandbox c9bbf2b
 
 - Verdict **NO GO pour cette intégration Boxtal dans Cloudflare TEST**. Sept groupes d'anomalies reproduits par dix nouveaux tests : garde d'environnement du webhook, notifications perdues après panne D1, régression du suivi, souscriptions concurrentes/suspendues, tarifs incomplets ou en devise différente, répétition d'incidents sans date, double achat après restauration ancienne.

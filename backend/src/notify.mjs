@@ -102,21 +102,27 @@ export async function reconcileDiscordDestinations(env, now) {
 // `exclude` : canaux à ne pas utiliser (une alerte sur une panne de canal ne repart jamais par ce canal).
 // iPhone : un message n'est mis en file que si un appareil est abonné ; sans appareil, la notification
 // reste dans STUDIO et rien n'échoue (l'absence d'appareil n'est pas une panne).
-export function createNotifier(env, deps) {
-  // `when` : condition SQL (et ses valeurs) vérifiée par la base au moment même de l'écriture ; si elle
-  // est fausse, ni la notification ni ses envois ne sont créés (incident d'une panne déjà finie).
-  return async function notify({ kind, ref, level = 'info', title, body, exclude = [], when = null }) {
-    const { db } = env;
-    const now = deps.now();
+// Instructions d'écriture de notifications et de leurs envois, pour le lot D1 de l'appelant : la
+// notification est écrite AVEC la transition qui la motive, ou pas du tout (tout ou rien). Une panne
+// entre l'état et la notification est donc impossible : au renvoi, la transition et sa notification
+// sont rejouées ensemble. `when` : condition SQL (et ses valeurs) vérifiée par la base au moment même
+// de l'écriture ; si elle est fausse, ni la notification ni ses envois ne sont créés (incident d'une
+// panne déjà finie, transition non appliquée). Clés uniques (type, référence) : jamais de doublon.
+export async function notificationStatements(env, deps, list) {
+  const { db } = env;
+  const now = deps.now();
+  const declared = String((await one(db, `SELECT value FROM settings WHERE key = 'notify_channels'`).catch(() => null))?.value ?? '')
+    .split(',').filter((c) => ['discord', 'push'].includes(c));
+  const channels = new Set([...(deps.channels ?? []), ...declared]);
+  const statements = [];
+  for (const { kind, ref, level = 'info', title, body, exclude = [], when = null } of list) {
     const cond = when?.sql ?? '1';
     const binds = when?.binds ?? [];
-    const statements = [sql(db, `INSERT INTO notifications (kind, ref, level, title, body, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${cond}
-      ON CONFLICT (kind, ref) DO NOTHING`, kind, ref, level, title, body, now, ...binds)];
+    statements.push(sql(db, `INSERT INTO notifications (kind, ref, level, title, body, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${cond}
+      ON CONFLICT (kind, ref) DO NOTHING`, kind, ref, level, title, body, now, ...binds));
     const payload = JSON.stringify({ kind, level, title, body });
-    const declared = String((await one(db, `SELECT value FROM settings WHERE key = 'notify_channels'`).catch(() => null))?.value ?? '')
-      .split(',').filter((c) => ['discord', 'push'].includes(c));
     const route = discordRoute(kind);
-    for (const channel of new Set([...(deps.channels ?? []), ...declared])) {
+    for (const channel of channels) {
       if (exclude.includes(channel)) continue;
       // Discord configuré, mais ni salon dédié ni webhook unique pour cet événement : rien à envoyer.
       if (channel === 'discord' && discordConfigured(env) && !discordUrl(env, route)) continue;
@@ -126,8 +132,15 @@ export function createNotifier(env, deps) {
         : sql(db, `INSERT INTO outbox (channel, dedupe, payload, at, route) SELECT ?, ?, ?, ?, ? WHERE ${cond}
             ON CONFLICT (dedupe) DO NOTHING`, channel, `${channel}:${kind}:${ref}`, payload, now, channel === 'discord' ? route : null, ...binds));
     }
-    await batch(db, statements);
-  };
+  }
+  return statements;
+}
+
+export function createNotifier(env, deps) {
+  const notify = async (notification) => { await batch(env.db, await notificationStatements(env, deps, [notification])); };
+  // Même écriture, à placer dans le lot d'une transition (expéditions Boxtal).
+  notify.statements = (list) => notificationStatements(env, deps, list);
+  return notify;
 }
 
 export function configuredChannels(env) {

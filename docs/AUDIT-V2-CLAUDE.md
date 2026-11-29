@@ -276,7 +276,24 @@ Mission du fondateur après le GO de Work sur `c8e9a33` (TEST mis à jour, réce
 
 **Hors périmètre de Claude :** la carte dans la boutique (Work, `docs/BOXTAL.md`, section 7). **Décisions du fondateur :** compte sans SIRET en production, prix de livraison face au coût réel, poids du colis, option de carte.
 
-## 19. Risques et limites restants
+## 19. Contre-audit Boxtal de Work et corrections BX-R1 à BX-R7 (29 novembre 2026)
+
+Verdict de Work sur `c9bbf2b` : NO GO pour Cloudflare TEST, sept groupes de défauts reproduits par dix tests. Corrections dans le périmètre de Claude, tests de Work inchangés. Détail : `docs/CORRECTIONS-BOXTAL-CLAUDE.md`.
+
+| Point | Correction | Tests |
+| --- | --- | --- |
+| BX-R1 : webhook Sandbox appliqué en production | Garde d'environnement commune avant toute lecture ou écriture ; « Coupé » vérifié route par route | BX-R1, BC01 |
+| BX-R2a/b : notification perdue après panne D1 | Transition et notifications dans un seul lot D1, pour toutes les transitions | BX-R2a, BX-R2b, BC02 |
+| BX-R3 : suivi qui recule, Annuler qui revient | Date du transporteur, rangs, états finals, écriture gardée par version | BX-R3, BC03 |
+| BX-R4/R4b : abonnements en double, SUSPENDED annoncé actif | Bail et relecture en base, `ACTIVE` exigé, suspendu, doublon et secret changé signalés | BX-R4, BX-R4b, BC05 |
+| BX-R5a/b : prix absent ou en dollars | Devis stricts, offre écartée et comptée | BX-R5a, BX-R5b, BC06 |
+| BX-R6 : incidents répétés | Identité d'incident gardée en base | BX-R6, BC04 |
+| BX-R7 : second achat après restauration | Barrière de restauration « à vérifier » | BX-R7, BC07 |
+| Durcissements de Work (section 4) | Redirections refusées, corps bornés en flux | BC08 |
+| Migration | 0013 additive, Boxtal toujours coupé, vrai Wrangler local | BC09 |
+| `ECONNRESET` sous Windows (PC du fondateur) | Banc limité à 16 requêtes D1 simultanées vers le moteur local ; scénarios et assertions inchangés | t01, t02, D1-W1 ; à confirmer sur le PC |
+
+## 20. Risques et limites restants
 
 - **Cloudflare TEST :** installé par le fondateur le 27 novembre, avec Face ID sur son iPhone ; Discord, Stripe TEST et Resend configurés ; mis à jour sur `d05cf65` le 28 novembre (migrations appliquées, accès et sauvegardes conservés, d'après le fondateur). Rapport quotidien reçu sur l'iPhone à 10 h sur la version précédente. Pas encore constatés :
   - la réception d'un essai sur l'iPhone avec la correction du Topic ;
@@ -284,9 +301,10 @@ Mission du fondateur après le GO de Work sur `c8e9a33` (TEST mis à jour, réce
   - un e-mail Resend réel ;
   - VoiceOver sur l'iPhone ;
   - un transporteur ;
-  - le vrai Sandbox Boxtal (authentification, réponses, offres du compte, signature des webhooks, devis v1 : `docs/BOXTAL.md`, section 11).
+  - le vrai Sandbox Boxtal (authentification, réponses, offres et éligibilité du compte, signature des webhooks, devis v1, état des abonnements, acquittement en 2 s : `docs/BOXTAL.md`, section 11).
+- **Boxtal :** livraison corrigée après le NO GO de Work (section 19) ; nouveau contre-audit de Work attendu avant toute mise à jour de TEST. Une configuration de production devra déclarer `ENVIRONMENT=production`. Liens de suivi du transporteur : effacement au terme de conservation à décider (`docs/BOXTAL.md`, section 5).
 - **Notifications :** Apple et Discord sont simulés dans les tests ; procédure dans `docs/NOTIFICATIONS-PUSH.md`. Le transport D1 local sur le PC du fondateur reste validé sous réserve (`docs/NOTIFICATIONS-PUSH.md`, section 7). Temps de calcul et requêtes D1 réels sur Cloudflare non mesurés.
 - Offre gratuite : requêtes D1 et appels externes désormais comptés et bornés (section 12) ; les 10 ms de calcul par invocation ne se mesurent pas en local : à relever dans les métriques du Worker de test. La sauvegarde a sa propre minute.
-- Windows : correction prouvée sous Linux avec des ports limités comme Windows et par la CI ; à confirmer sur le PC du fondateur.
+- Windows : correction prouvée sous Linux avec des ports limités comme Windows et par la CI ; à confirmer sur le PC du fondateur. Les `ECONNRESET` de t01 (29 novembre) : cause la plus probable identifiée, banc corrigé, non reproduits hors de son PC (section 19).
 - Le lien de paiement 1.0 affiche les moyens de paiement dynamiques du compte (Klarna possible) : décision du fondateur, rien n’a été modifié dans Stripe.
 - À saisir par le fondateur dans STUDIO : identifiants du lien 1.0, investissement, quantités reçues et offertes, inventaire physique, CGV.
