@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 2026-11-29 — Work : second contre-audit Boxtal fb52dad
+
+- Verdict **NO GO pour valider le bloc C et connecter Boxtal Sandbox sur cette livraison** : deux nouveaux critères rouges, achat doublé après restauration d'une commande encore impayée dans la copie (BX2-R1), souscriptions dupliquées par une invocation au bail expiré (BX2-R2).
+- Les dix anciens critères BX-R et six contrôles BX-A passent **sans aucune modification**. Suites existantes : 357/357, plus 13 contrôles commerciaux ; six nouveaux tests : quatre contrôles d'intégrité réussis et deux anomalies reproduites. Total distinct : 361/363, hors contrôles commerciaux. Les 25 WebAuthn sont inclus dans les 357.
+- Comparaison sans limiteur local : 34 scénarios, 32 réussites, mêmes deux anomalies ; t01/t02/D1-W1 réussis, pic de 300 opérations D1 et 130 webhooks HTTP 200, aucune erreur de transport. Journal du fondateur et CI Ubuntu/Windows vérifiés ; nouveaux tests exécutés sous Linux seulement.
+- Migration 0013 : conservation de toutes les anciennes valeurs, passkey logicielle, push, VAPID et configuration Sandbox ; sauvegarde chiffrée restaurable ; rollback intégral sur échec tardif. La migration préserve un mode Sandbox déjà actif, elle ne force pas le mode coupé.
+- Builds boutique/STUDIO/Cloudflare en dry-run réussis ; audits npm complet et hors dev à zéro, dépendances inchangées. Réserves documentées sur Time Travel, données des liens de suivi, environnement absent et preuve réelle du Sandbox/CPU.
+- Livraison : `tests/review/boxtal-second-*.test.mjs`, `docs/CONTRE-AUDIT-BOXTAL-2-WORK.md`, `docs/HANDOFF-BOXTAL-2-WORK.md`, preuves expurgées dans `docs/qa/boxtal-review-2/`. Tests et documentation uniquement ; aucun déploiement, achat, fusion, changement de backend, main/v2, branches Claude, prix, stock, secrets ou boutique publique.
+
 ## 2026-11-29 — Claude : corrections Boxtal BX-R1 à BX-R7
 
 Mission du fondateur du 29 novembre à 13 h 14, après le verdict NO GO de Work sur `c9bbf2b`. Base : `441901c` (branche de Work reprise telle quelle). Détail : `docs/CORRECTIONS-BOXTAL-CLAUDE.md` ; `docs/BOXTAL.md` mis à jour ; `docs/AUDIT-V2-CLAUDE.md`, section 19.

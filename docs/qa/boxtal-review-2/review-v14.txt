@@ -1,0 +1,21 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:review:v14
+> node --test tests/review/v14-integrity.test.mjs
+
+✔ v1.4 B1 : panne de création de l’intention annule la vente entière, puis le webhook réussit une fois (822.97386ms)
+✔ v1.4 B1 : panne après insertion dans la file, reprise concurrente sans second message (524.535295ms)
+✔ v1.4 B1 : une demande et son intention sont atomiques même avant toute mise en file (193.792224ms)
+✔ v1.4 B2/C1 : texte exact, version archivée immuable, empreinte erronée refusée sans stock réservé (247.336763ms)
+✔ v1.4 B2 : archive altérée entre devis et paiement ferme les deux accès (294.166664ms)
+✔ v1.4 sauvegarde : intention en attente et archive CGV restaurées puis e-mail repris une seule fois (589.493982ms)
+
+[banc] Guichet D1 : {"slots":16,"peak":6,"peak_queued":0,"active":0,"queued":0}
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2991.481303
