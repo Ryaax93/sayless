@@ -1,0 +1,215 @@
+✖ BX-R1 webhook Sandbox interdit en production, même signé et sur une référence connue (1590.848127ms)
+ℹ {"status":200,"deliveredEvents":1}
+✖ BX-R2a notification bordereau prêt reprise après panne D1 entre état et notification (976.075386ms)
+ℹ {"events":1,"readyNotifications":0}
+✖ BX-R2b notification de récupération reprise après panne D1, sans rachat (913.24124ms)
+ℹ {"recoveredNotifications":0,"purchases":1}
+✖ BX-R3 suivi terminal non régressif, y compris dans shipping_labels et les actions STUDIO (890.810577ms)
+ℹ {"status":"ANNOUNCED","final":0,"cancel":true,"shipment":"delivered"}
+✖ BX-R4 deux appareils activant le suivi simultanément ne créent pas quatre abonnements (519.875285ms)
+ℹ {"statuses":[200,200],"subscriptions":["DOCUMENT_CREATED","DOCUMENT_CREATED","TRACKING_CHANGED","TRACKING_CHANGED"]}
+✖ BX-R5a tarif XML absent : aucune fausse marge favorable (1.458557ms)
+✖ BX-R5b devise différente : aucune marge sans conversion (0.66637ms)
+✖ BX-R6 notification d’incident stable lorsque le transporteur ne fournit pas de date (899.265818ms)
+ℹ {"identicalUndatedIncidentNotifications":3}
+✖ BX-R4b souscription SUSPENDED : ne pas annoncer le suivi actif (566.187012ms)
+ℹ {"status":200,"eventsClaimed":["DOCUMENT_CREATED","TRACKING_CHANGED"],"active":0}
+✖ BX-R7 restauration ancienne : empêcher un second achat avant rapprochement avec Boxtal (1253.135722ms)
+ℹ {"result":"created","purchases":2,"providerOrders":2}
+ℹ tests 10
+ℹ suites 0
+ℹ pass 0
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8093.324998
+
+✖ failing tests:
+
+test at tests/review/boxtal-open-issues.test.mjs:13:1
+✖ BX-R1 webhook Sandbox interdit en production, même signé et sur une référence connue (1590.848127ms)
+  AssertionError [ERR_ASSERTION]: un événement Sandbox ne doit jamais modifier une base déclarée production
+
+  1 !== 0
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:19:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:23:1
+✖ BX-R2a notification bordereau prêt reprise après panne D1 entre état et notification (976.075386ms)
+  AssertionError [ERR_ASSERTION]: la notification manquée doit être rattrapée exactement une fois
+
+  0 !== 1
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:36:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:39:1
+✖ BX-R2b notification de récupération reprise après panne D1, sans rachat (913.24124ms)
+  AssertionError [ERR_ASSERTION]: le renvoi doit réparer la notification perdue après rattachement
+
+  0 !== 1
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:51:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:54:1
+✖ BX-R3 suivi terminal non régressif, y compris dans shipping_labels et les actions STUDIO (890.810577ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   'ANNOUNCED',
+  +   0,
+  +   true
+  -   'DELIVERED',
+  -   1,
+  -   false
+    ]
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:63:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'ANNOUNCED', 0, true ],
+    expected: [ 'DELIVERED', 1, false ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:66:1
+✖ BX-R4 deux appareils activant le suivi simultanément ne créent pas quatre abonnements (519.875285ms)
+  AssertionError [ERR_ASSERTION]: une souscription par événement et destination, même avec deux instances
+
+  4 !== 2
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:79:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:83:1
+✖ BX-R5a tarif XML absent : aucune fausse marge favorable (1.458557ms)
+  AssertionError [ERR_ASSERTION]: montants absents ne valent pas zéro
+
+  1 !== 0
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:84:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:86:1
+✖ BX-R5b devise différente : aucune marge sans conversion (0.66637ms)
+  AssertionError [ERR_ASSERTION]: une offre non EUR ne peut être comparée directement à un tarif EUR
+
+  1 !== 0
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:87:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:91:1
+✖ BX-R6 notification d’incident stable lorsque le transporteur ne fournit pas de date (899.265818ms)
+  AssertionError [ERR_ASSERTION]: relire le même incident sans date ne doit pas créer une alerte toutes les dix minutes
+
+  3 !== 1
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:105:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:108:1
+✖ BX-R4b souscription SUSPENDED : ne pas annoncer le suivi actif (566.187012ms)
+  AssertionError [ERR_ASSERTION]: souscriptions suspendues : réparer ou signaler un échec, pas un faux succès
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-open-issues.test.mjs:118:1
+✖ BX-R7 restauration ancienne : empêcher un second achat avant rapprochement avec Boxtal (1253.135722ms)
+  AssertionError [ERR_ASSERTION]: la copie antérieure à l’achat ne doit pas autoriser un nouvel achat sans rapprochement
+
+  2 !== 1
+
+      at TestContext.<anonymous> (file://<workspace>/tests/review/boxtal-open-issues.test.mjs:127:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,14 @@
+✔ BX-A1 réponses D1 perdues avant/après appel fournisseur, huit reprises concurrentes : aucun double achat (2561.151879ms)
+ℹ Perte après les deux commits D1 ; huit reprises ; une seule création chez le fournisseur simulé.
+✔ BX-A2 HMAC indépendant OpenSSL sur UTF-8 brut et webhook concurrent idempotent (1116.844807ms)
+✔ BX-A3 0012 : toutes lignes antérieures conservées, passkey utilisable, sauvegarde chiffrée restaurable (1043.811947ms)
+✔ BX-A4 0012 interrompue : rollback de tout le lot, aucune demi-migration (233.03527ms)
+✔ BX-A5 client exclusivement Sandbox : routes, Basic et absence de clé dans les URL et erreurs (1.82454ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5414.323265

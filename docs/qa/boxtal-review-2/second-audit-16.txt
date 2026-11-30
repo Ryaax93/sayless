@@ -1,0 +1,61 @@
+✔ BX2-A1 migration 0013 : données, configuration déjà Sandbox, passkey, VAPID et sauvegarde préservés (2401.652567ms)
+ℹ 0013 : colonnes historiques identiques ; mode Sandbox conservé ; authentificateur logiciel encore utilisable ; sauvegarde chiffrée restaurée. Ce test ne valide pas Face ID physique.
+✔ BX2-A2 migration 0013 : échec sur la dernière table, aucune colonne partiellement ajoutée (277.93048ms)
+✔ BX2-A3 limiteur D1 : concurrence réelle, aucun retry, erreur inchangée et libération après échec (1.767997ms)
+ℹ {"calls":64,"failed":1,"peak":16,"slots":16,"active":0,"queued":0}
+✔ BX2-A4 événements document/suivi concurrents : historique, e-mail et notifications uniques (1716.434597ms)
+ℹ 12 webhooks simultanés : deux identités, une notification par effet, un e-mail expédié ; ancien statut ignoré après livraison.
+
+[banc] Guichet D1 : {"slots":16,"peak":16,"peak_queued":48,"active":0,"queued":0}
+✖ BX2-R1 restauration avant paiement : le rejeu Stripe ne doit pas permettre un deuxième bordereau (2727.074799ms)
+ℹ {"snapshotStatus":"pending","replayedStatus":"paid","result":"created","purchaseRequests":2,"providerPurchases":2}
+✖ BX2-R2 bail expiré : une ancienne invocation ne doit pas créer après reprise par un autre appareil (823.773907ms)
+ℹ {"statuses":[200,200],"remoteSubscriptions":4,"databaseSubscriptions":2}
+
+[banc] Guichet D1 : {"slots":16,"peak":1,"peak_queued":0,"active":0,"queued":0}
+ℹ tests 6
+ℹ suites 0
+ℹ pass 4
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4807.127073
+
+✖ failing tests:
+
+test at tests/review/boxtal-second-open-issues.test.mjs:12:1
+✖ BX2-R1 restauration avant paiement : le rejeu Stripe ne doit pas permettre un deuxième bordereau (2727.074799ms)
+  AssertionError [ERR_ASSERTION]: toute commande restaurée doit être rapprochée avant un achat, même payée après la copie
+
+  2 !== 1
+
+      at TestContext.<anonymous> (file://<WORKSPACE>/tests/review/boxtal-second-open-issues.test.mjs:34:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/review/boxtal-second-open-issues.test.mjs:37:1
+✖ BX2-R2 bail expiré : une ancienne invocation ne doit pas créer après reprise par un autre appareil (823.773907ms)
+  AssertionError [ERR_ASSERTION]: le jeton de bail périmé doit interdire tout POST et tout faux succès
+
+  4 !== 2
+
+      at TestContext.<anonymous> (file://<WORKSPACE>/tests/review/boxtal-second-open-issues.test.mjs:91:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

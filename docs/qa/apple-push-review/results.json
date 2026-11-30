@@ -1,0 +1,190 @@
+{
+  "commit_audited": "c8e9a33ea5573b423f145db1b2b4feb01281dd0d",
+  "date": "2026-11-28",
+  "verdict": "GO pour mise à jour Cloudflare TEST ; réception iPhone et CPU hébergé à mesurer ; aucun déploiement effectué",
+  "environment": {
+    "os": "Linux",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
+  "existing_tests": {
+    "passed": 306,
+    "failed": 0
+  },
+  "commercial_checks": {
+    "passed": 13,
+    "failed": 0
+  },
+  "new_tests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "all_tests": {
+    "passed": 309,
+    "failed": 0,
+    "excludes": "13 contrôles commerciaux séparés"
+  },
+  "original_p3_assertions": {
+    "unchanged": true,
+    "sha256": "5c27f7deda2c18c9ebba2958f76d579af6235e56edb7619cbf0b703aa40d51ce",
+    "P3-R1a": "passed",
+    "P3-R1b": "passed"
+  },
+  "npm_audit": {
+    "all": 0,
+    "omit_dev": 0
+  },
+  "commands": [
+    {
+      "step": "npm-test",
+      "exit_code": 0,
+      "seconds": 145.4,
+      "command": "npm test"
+    },
+    {
+      "step": "review",
+      "exit_code": 0,
+      "seconds": 3.6,
+      "command": "npm run test:review"
+    },
+    {
+      "step": "review-v13",
+      "exit_code": 0,
+      "seconds": 2.7,
+      "command": "npm run test:review:v13"
+    },
+    {
+      "step": "review-v14",
+      "exit_code": 0,
+      "seconds": 5.1,
+      "command": "npm run test:review:v14"
+    },
+    {
+      "step": "review-risks",
+      "exit_code": 0,
+      "seconds": 2.1,
+      "command": "npm run test:review:risks"
+    },
+    {
+      "step": "review-push",
+      "exit_code": 0,
+      "seconds": 30.5,
+      "command": "npm run test:review:push"
+    },
+    {
+      "step": "review-push2",
+      "exit_code": 0,
+      "seconds": 32.3,
+      "command": "npm run test:review:push2"
+    },
+    {
+      "step": "review-push3",
+      "exit_code": 0,
+      "seconds": 5.8,
+      "command": "npm run test:review:push3"
+    },
+    {
+      "step": "review-d1",
+      "exit_code": 0,
+      "seconds": 58.7,
+      "command": "npm run test:review:d1"
+    },
+    {
+      "step": "webauthn",
+      "exit_code": 0,
+      "seconds": 24.1,
+      "command": "npm run test:webauthn:bibliotheque"
+    },
+    {
+      "step": "build-storefront",
+      "exit_code": 0,
+      "seconds": 0.3,
+      "command": "npm run build:storefront"
+    },
+    {
+      "step": "build-test",
+      "exit_code": 0,
+      "seconds": 0.4,
+      "command": "npm run build:storefront:test"
+    },
+    {
+      "step": "build-cloudflare",
+      "exit_code": 0,
+      "seconds": 6.5,
+      "command": "npm run check:cloudflare"
+    },
+    {
+      "step": "free-plan",
+      "exit_code": 0,
+      "seconds": 0.1,
+      "command": "node scripts/check-free-plan.mjs"
+    },
+    {
+      "step": "audit",
+      "exit_code": 0,
+      "seconds": 4.4,
+      "command": "npm audit --json"
+    },
+    {
+      "step": "audit-prod",
+      "exit_code": 0,
+      "seconds": 4.0,
+      "command": "npm audit --omit=dev --json"
+    },
+    {
+      "command": "node --test tests/review/apple-push-integrity.test.mjs",
+      "exit_code": 0,
+      "passed": 3,
+      "failed": 0
+    }
+  ],
+  "command_environment": {
+    "WRANGLER_SEND_METRICS": "false",
+    "SAYLESS_TEST_ORIGIN": "https://sayless-boutique-test.pages.dev"
+  },
+  "ci": {
+    "all_six_jobs_success": true,
+    "runs": [
+      46168240102,
+      46168240084,
+      46168246354
+    ],
+    "full_logs_read": {
+      "run": 46168240102,
+      "windows": 141050540040,
+      "linux": 141050539749
+    },
+    "sha_verified_in_full_logs": true,
+    "fetch_failed_occurrences": {
+      "linux": 0,
+      "windows": 0
+    },
+    "existing_tests_each_platform": 306
+  },
+  "new_header_scenario": {
+    "simulated_requests": 11,
+    "devices": 2,
+    "case_insensitive_topic_absent": true,
+    "independent_openssl_decryption": true,
+    "daily_report_created": 1
+  },
+  "new_failure_scenario": {
+    "devices": 10,
+    "simulated_calls_total": 99,
+    "outbox_rows": 18,
+    "channel_incidents": 2,
+    "max_d1_calls_per_invocation": 39,
+    "max_external_calls_per_invocation": 22,
+    "new_calls_two_hours_later": 0
+  },
+  "cloudflare_remote_tested": false,
+  "physical_iphone_tested": false,
+  "hosted_cpu_measured": false,
+  "notes": [
+    "La mise à jour et les services externes restent à tester après décision du fondateur.",
+    "Aucun ancien test, runtime, migration, dépendance, secret ou configuration de ressource modifié.",
+    "Le contrôle exact du Topic par Apple demeure une hypothèse ; son absence est directement vérifiée.",
+    "Premier comptage de notre nouvelle fixture corrigé : avant 3 h Paris, aucune notice de sauvegarde attendue ; aucun changement produit.",
+    "Build repris après interruption de l’environnement ; seules exécutions complètes retenues."
+  ]
+}

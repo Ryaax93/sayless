@@ -1,0 +1,18 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:review:apple
+> node --test tests/review/apple-push-integrity.test.mjs
+
+✔ AP-A1 requêtes réelles normalisées : aucun Topic, en-têtes et chiffrement intacts ; deux commandes, rapport de 10 h et reprise (1008.064767ms)
+ℹ 11 requêtes simulées, 2 appareils : chaque en-tête vérifié et chaque charge déchiffrée indépendamment ; rapport unique.
+✔ AP-A2 succès automatique dépassé au dernier lot SQL : nouveau refus conservé et ancien message réellement remis (408.582579ms)
+✔ AP-A3 dix appareils, Apple et Discord refusent : transactions bornées, historique conservé, aucune cascade (1637.25285ms)
+ℹ Dix appareils, 99 appels simulés ; maximum 39 appels D1 et 22 externes par cron. CPU hébergé non mesuré.
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3325.221872

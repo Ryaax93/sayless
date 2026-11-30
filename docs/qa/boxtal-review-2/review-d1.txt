@@ -1,0 +1,17 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:review:d1
+> node --test tests/review/d1-delivery-observability.test.mjs
+
+✔ D1-W1 300 clients / 26 pièces / 130 webhooks : contrôler toutes les réponses, pas seulement le stock final (27471.413412ms)
+ℹ Checkout {"409:held":274,"200:ok":26} ; webhook {"200":130} ; transport D1 : 0 erreur.
+
+[banc] Guichet D1 : {"slots":16,"peak":16,"peak_queued":284,"active":0,"queued":0}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27763.58354

@@ -1,0 +1,42 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:review:boxtal
+> node --test tests/review/boxtal-integrity.test.mjs tests/review/boxtal-migrations.test.mjs tests/review/boxtal-open-issues.test.mjs
+
+✔ BX-A1 réponses D1 perdues avant/après appel fournisseur, huit reprises concurrentes : aucun double achat (3037.298299ms)
+ℹ Perte après les deux commits D1 ; huit reprises ; une seule création chez le fournisseur simulé.
+✔ BX-A2 HMAC indépendant OpenSSL sur UTF-8 brut et webhook concurrent idempotent (1435.187691ms)
+✔ BX-A3 0012 : toutes lignes antérieures conservées, passkey utilisable, sauvegarde chiffrée restaurable (1090.807748ms)
+✔ BX-A4 0012 interrompue : rollback de tout le lot, aucune demi-migration (216.035075ms)
+✔ BX-A5 client exclusivement Sandbox : routes, Basic et absence de clé dans les URL et erreurs (1.826976ms)
+
+[banc] Guichet D1 : {"slots":16,"peak":8,"peak_queued":0,"active":0,"queued":0}
+✔ BX-A6 Wrangler 0011 peuplée vers 0012, douze migrations, seconde application sans effet (9945.123789ms)
+✔ BX-R1 webhook Sandbox interdit en production, même signé et sur une référence connue (1463.127719ms)
+ℹ {"status":403,"deliveredEvents":0}
+✔ BX-R2a notification bordereau prêt reprise après panne D1 entre état et notification (1171.251852ms)
+ℹ {"events":1,"readyNotifications":1}
+✔ BX-R2b notification de récupération reprise après panne D1, sans rachat (1058.511308ms)
+ℹ {"recoveredNotifications":1,"purchases":1}
+✔ BX-R3 suivi terminal non régressif, y compris dans shipping_labels et les actions STUDIO (1088.96623ms)
+ℹ {"status":"DELIVERED","final":1,"cancel":false,"shipment":"delivered"}
+✔ BX-R4 deux appareils activant le suivi simultanément ne créent pas quatre abonnements (493.113648ms)
+ℹ {"statuses":[200,409],"subscriptions":["DOCUMENT_CREATED","TRACKING_CHANGED"]}
+✔ BX-R5a tarif XML absent : aucune fausse marge favorable (1.010688ms)
+✔ BX-R5b devise différente : aucune marge sans conversion (0.425284ms)
+✔ BX-R6 notification d’incident stable lorsque le transporteur ne fournit pas de date (996.33296ms)
+ℹ {"identicalUndatedIncidentNotifications":1}
+✔ BX-R4b souscription SUSPENDED : ne pas annoncer le suivi actif (684.684966ms)
+ℹ {"status":409,"eventsClaimed":[],"active":0}
+✔ BX-R7 restauration ancienne : empêcher un second achat avant rapprochement avec Boxtal (998.054245ms)
+ℹ {"result":"in_progress","purchases":1,"providerOrders":1}
+
+[banc] Guichet D1 : {"slots":16,"peak":2,"peak_queued":0,"active":0,"queued":0}
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10006.42314

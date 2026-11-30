@@ -1,0 +1,9 @@
+✔ BX-A6 Wrangler 0011 peuplée vers 0012, douze migrations, seconde application sans effet (15703.082986ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15803.611385

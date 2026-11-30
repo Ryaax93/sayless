@@ -1,0 +1,50 @@
+{
+  "sources": [
+    {
+      "url": "https://private-gateway.boxtal.com/cms/open-api-specification?slug=api-v3",
+      "retrieved": "2026-11-29",
+      "bytes": 49493,
+      "sha256": "b86001452ee61fdaa1f68f1d5971344d4707eeb52eac4d2931531c48dfe70118",
+      "access": "Public GET, sans authentification, source utilisée par developer.boxtal.com",
+      "full_document_committed": false
+    },
+    {
+      "url": "https://private-gateway.boxtal.com/cms/open-api-specification?slug=api-v1",
+      "retrieved": "2026-11-29",
+      "bytes": 38086,
+      "sha256": "4b63b8360b16cdc5957c97dbc2734f64e699edbdd57316410f98afdee62ac815",
+      "access": "Public GET, sans authentification, source utilisée par developer.boxtal.com",
+      "full_document_committed": false
+    },
+    {
+      "url": "https://private-gateway.boxtal.com/cms/help-center/section?slug=api-v3",
+      "retrieved": "2026-11-29",
+      "bytes": 24833,
+      "sha256": "e927e6f541c15a9b8055564d4b84dc9883ee56732872dfe8d6c9f6512c90aa7e",
+      "access": "Public GET, sans authentification, source utilisée par developer.boxtal.com",
+      "full_document_committed": false
+    }
+  ],
+  "verified": [
+    "Guide v3 : hôte Sandbox api.boxtal.build, clés séparées, Basic ou Bearer.",
+    "Routes v3.1 shipping-order, shipping-document, tracking, subscription, content-category ; v3.2 parcel-point-by-shipping-offer.",
+    "Codes CHRP-Chrono2ShopDirect et MONR-DomicileFrance listés ; Chrono2ShopDirect réservé aux expéditeurs professionnels.",
+    "Cotation renvoyée à API v1 ; documentation v1 décrit une application API v1.",
+    "Webhook HMAC SHA-256 sur corps JSON brut, en-tête x-bxt-signature ; souscriptions par application.",
+    "Subscription.status contient ACTIVE, INACTIVE, SUSPENDED.",
+    "PackageTracking.trackingDateTime ne figure pas dans une liste de propriétés obligatoires.",
+    "Événements DOCUMENT_CREATED et TRACKING_CHANGED ; délai ACK de 2 s et calendrier de 10 tentatives sur 24 h."
+  ],
+  "not_verified_on_real_sandbox": [
+    "Réutilisation des clés v3 pour la cotation v1.",
+    "Format effectif hexadécimal ou base64 de x-bxt-signature.",
+    "Éligibilité du compte et tarifs réels par offre/destination.",
+    "Réponse exacte aux requêtes de création, fermeture de relais, documents et tracking.",
+    "CPU hébergé, réception de notifications Boxtal sur iPhone."
+  ],
+  "schema_ambiguities": [
+    "Shipment.required contient content sans propriété correspondante ; contenu défini dans Package.",
+    "Location.required mentionne country, propriétés/exemple utilisent countryIsoCode.",
+    "ParcelPointV2 ne documente pas le statut UNAVAILABLE utilisé par le simulateur."
+  ]
+}

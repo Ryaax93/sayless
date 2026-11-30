@@ -1,0 +1,32 @@
+[
+  {
+    "file": "tests/review/boxtal-integrity.test.mjs",
+    "sha256": "e59d33808a4c58abd0daa0420a69c7b3aa8d0ab23b6e779eaa788ef84762c8b0",
+    "identical_to_first_audit": true
+  },
+  {
+    "file": "tests/review/boxtal-migrations.test.mjs",
+    "sha256": "a90d6da90c9c6c2bba82df36d71a42f1b88c56c0dc183b3ec1fdd5f34c30d52e",
+    "identical_to_first_audit": true
+  },
+  {
+    "file": "tests/review/boxtal-open-issues.test.mjs",
+    "sha256": "b633ae2a07cdede91e7ce12998aec96b33f2c1c67a4e9e33b874ecff497e1e2e",
+    "identical_to_first_audit": true
+  },
+  {
+    "file": "tests/review/boxtal-review-helpers.mjs",
+    "sha256": "86d037aca3856ea85b92528cf80adc8aa8ef7d9943533d1e868fba899976d132",
+    "identical_to_first_audit": true
+  },
+  {
+    "file": "tests/backend/boxtal.test.mjs",
+    "sha256": "91c603aadf77b7c9b2dcb8b90e4e38fe7aa8fce99546c11e394bdcfb8d299da6",
+    "identical_to_first_audit": true
+  },
+  {
+    "file": "tests/backend/boxtal-sim.mjs",
+    "sha256": "831677fb6ae9c278bbc24bf97bb7a19136a455fcab2a1868b60333bd9eb88915",
+    "identical_to_first_audit": true
+  }
+]

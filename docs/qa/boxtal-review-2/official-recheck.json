@@ -1,0 +1,41 @@
+{
+  "checked": "2026-11-29",
+  "sources": [
+    {
+      "url": "https://private-gateway.boxtal.com/cms/open-api-specification?slug=api-v3",
+      "public_get_without_credentials": true,
+      "bytes": 49493,
+      "sha256": "4f287d4bd81bc1828a85e6eb445ffade512443144c4208f3e977647676f0dd01",
+      "same_contract_as_first_audit": true,
+      "only_changed_field": "timestamp",
+      "previous_timestamp": "2026-11-29T10:48:25Z",
+      "current_timestamp": "2026-11-29T16:48:49Z",
+      "sha256_without_timestamp": "cbea1d9fdf3652d9ae2da25c1e3cc225e85e3970800d6eb465fb0f8bcf429ccd",
+      "full_copyrighted_document_committed": false
+    },
+    {
+      "url": "https://private-gateway.boxtal.com/cms/open-api-specification?slug=api-v1",
+      "public_get_without_credentials": true,
+      "bytes": 38086,
+      "sha256": "c01c432fc0b496388b21a7d5326d1e2bcb336415e60a22bf40b0ebab944a471e",
+      "same_contract_as_first_audit": true,
+      "only_changed_field": "timestamp",
+      "previous_timestamp": "2026-11-29T10:48:25Z",
+      "current_timestamp": "2026-11-29T16:48:53Z",
+      "sha256_without_timestamp": "13f69629b07d20fcb531bd7974fdcb44da96a11e7be27fa66a49293061cfa80e",
+      "full_copyrighted_document_committed": false
+    },
+    {
+      "url": "https://private-gateway.boxtal.com/cms/help-center/section?slug=api-v3",
+      "public_get_without_credentials": true,
+      "bytes": 24833,
+      "sha256": "67d1f95573b383745f57586be50134c6c47e1444d2ccdcd1b197dc3090c33945",
+      "same_contract_as_first_audit": true,
+      "only_changed_field": "timestamp",
+      "previous_timestamp": "2026-11-29T10:48:25Z",
+      "current_timestamp": "2026-11-29T16:48:58Z",
+      "sha256_without_timestamp": "2a5b30c9eec0d3b3bf63632ed493f98d6335ad7489a362e3e3b45dd459203d9f",
+      "full_copyrighted_document_committed": false
+    }
+  ]
+}

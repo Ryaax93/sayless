@@ -1,0 +1,15 @@
+{
+  "scope": [
+    "backend",
+    "functions",
+    "ops",
+    "studio",
+    "public",
+    ".wrangler/check-ops",
+    ".wrangler/check-pages"
+  ],
+  "pattern": "ENGINE_SLOTS|SAYLESS_D1_SLOTS|Guichet D1",
+  "matching_files": [],
+  "exit_code": 1,
+  "meaning": "Aucun limiteur du banc de test dans ces sources et artefacts deployables."
+}

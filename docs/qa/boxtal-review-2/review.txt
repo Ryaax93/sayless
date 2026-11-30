@@ -1,0 +1,21 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sayless-v2@0.2.0 test:review
+> node --test tests/review/business-invariants.test.mjs tests/review/recovery-safety.test.mjs
+
+✔ Vente 1.0 réglée après comptage : sa pièce est retirée de la disponibilité (791.675931ms)
+✔ Une tentative déjà réservée retrouve sa session ouverte après l’expiration du devis (403.986526ms)
+✔ La restauration après une vente concomitante conserve les invariants de stock (511.554267ms)
+
+[banc] Guichet D1 : {"slots":16,"peak":1,"peak_queued":0,"active":0,"queued":0}
+✔ contre-revue Work : récupération ferme toute ancienne session et annule ses défis avant réinscription (951.661772ms)
+
+[banc] Guichet D1 : {"slots":16,"peak":1,"peak_queued":0,"active":0,"queued":0}
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1992.433257

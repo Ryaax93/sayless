@@ -1,0 +1,13 @@
+✔ AP-A1 requêtes réelles normalisées : aucun Topic, en-têtes et chiffrement intacts ; deux commandes, rapport de 10 h et reprise (2060.537759ms)
+ℹ 11 requêtes simulées, 2 appareils : chaque en-tête vérifié et chaque charge déchiffrée indépendamment ; rapport unique.
+✔ AP-A2 succès automatique dépassé au dernier lot SQL : nouveau refus conservé et ancien message réellement remis (779.532244ms)
+✔ AP-A3 dix appareils, Apple et Discord refusent : transactions bornées, historique conservé, aucune cascade (2819.57104ms)
+ℹ Dix appareils, 99 appels simulés ; maximum 39 appels D1 et 22 externes par cron. CPU hébergé non mesuré.
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6330.964485

@@ -1,0 +1,82 @@
+[
+  {
+    "step": "npm-test",
+    "exit_code": 0,
+    "seconds": 145.4
+  },
+  {
+    "step": "review",
+    "exit_code": 0,
+    "seconds": 3.6
+  },
+  {
+    "step": "review-v13",
+    "exit_code": 0,
+    "seconds": 2.7
+  },
+  {
+    "step": "review-v14",
+    "exit_code": 0,
+    "seconds": 5.1
+  },
+  {
+    "step": "review-risks",
+    "exit_code": 0,
+    "seconds": 2.1
+  },
+  {
+    "step": "review-push",
+    "exit_code": 0,
+    "seconds": 30.5
+  },
+  {
+    "step": "review-push2",
+    "exit_code": 0,
+    "seconds": 32.3
+  },
+  {
+    "step": "review-push3",
+    "exit_code": 0,
+    "seconds": 5.8
+  },
+  {
+    "step": "review-d1",
+    "exit_code": 0,
+    "seconds": 58.7
+  },
+  {
+    "step": "webauthn",
+    "exit_code": 0,
+    "seconds": 24.1
+  },
+  {
+    "step": "build-storefront",
+    "exit_code": 0,
+    "seconds": 0.3
+  },
+  {
+    "step": "build-test",
+    "exit_code": 0,
+    "seconds": 0.4
+  },
+  {
+    "step": "build-cloudflare",
+    "exit_code": 0,
+    "seconds": 6.5
+  },
+  {
+    "step": "free-plan",
+    "exit_code": 0,
+    "seconds": 0.1
+  },
+  {
+    "step": "audit",
+    "exit_code": 0,
+    "seconds": 4.4
+  },
+  {
+    "step": "audit-prod",
+    "exit_code": 0,
+    "seconds": 4.0
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "source": "Journal PowerShell fourni par le fondateur, lu localement ; original non publié (chemins du PC).",
+  "sha256": "c78294251dea12d51c5fc1c442e5c532a1769595ab09cdf0b9ea7a8aa4336811",
+  "audited_commit": "fb52dad84c11f61ab2069f4628043940f50c684f",
+  "commit_guard_present": true,
+  "tests_by_suite": [
+    1,
+    15,
+    10,
+    5,
+    3,
+    16,
+    74,
+    16,
+    166,
+    13,
+    4,
+    2,
+    6,
+    1,
+    25
+  ],
+  "total_tests": 357,
+  "pass": 357,
+  "fail": 0,
+  "commercial_checks": 13,
+  "strict_d1_webhook_200": 130,
+  "d1_log_files": "aucun, selon le contrôle final du script du fondateur",
+  "t01_seconds": 66.641,
+  "t02_seconds": 68.143,
+  "npm_audit_zero": true,
+  "caveat": "Ce journal ne contient pas les builds ; ils sont vérifiés séparément dans les deux jobs CI. Nouveaux tests BX2 exécutés par Work sous Linux uniquement."
+}
