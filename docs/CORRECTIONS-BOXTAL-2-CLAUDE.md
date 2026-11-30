@@ -197,6 +197,11 @@ Tests (BC14) :
   - aucun journal D1 ;
   - t01 en 66,6 s et t02 en 68,1 s.
 - **Ce SHA.** CI Linux et Windows : voir la PR nº 1. Ton bloc A reste la preuve décisive sur ton poste.
+- **Ton bloc A sur `b7f1543` (30 novembre, 1 h 20)** : 316 tests sur 317. Seul BC11 échouait, sur la comparaison du schéma de la table des retenues.
+  - Git pour Windows avait extrait la migration 0014 en CRLF, et SQLite garde ce texte tel quel. La table créée par la restauration, elle, vient du code, toujours en LF. Colonnes et contraintes identiques.
+  - Le test compare désormais le texte à l'identique, fins de ligne ramenées à LF, plus la structure (`PRAGMA table_info`, `PRAGMA index_list`). Il applique la migration en LF puis en CRLF, et la CI vérifie donc les deux cas.
+  - Nouveau `.gitattributes` : toute extraction se fait en LF, même sous Windows. Le bloc A clone aussi avec `-c core.autocrlf=false`.
+  - Sur une copie convertie en CRLF : BC10 à BC14, intégration, revues, WebAuthn et contrôles de Work réussis.
 
 ## 8. Vérifications
 

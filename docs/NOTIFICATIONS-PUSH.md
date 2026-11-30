@@ -408,7 +408,7 @@ Copie chaque bloc en entier dans PowerShell. Chaque bloc s'arrête à la premiè
 
 **Bloc A : vérifier la correction dans une copie neuve, sans rien déployer** (environ 25 minutes)
 
-Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des tests sont temporaires.
+Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des tests sont temporaires. La copie garde les fins de ligne LF du dépôt, comme la CI et les procédures de mise à jour : `-c core.autocrlf=false` pour cette copie seulement, et, depuis le 30 novembre, `.gitattributes` qui impose LF à toute extraction, même avec le réglage par défaut de Git pour Windows.
 
 ```powershell
 & {
@@ -417,7 +417,7 @@ Ce bloc ne touche ni le dossier `sayless-test`, ni Cloudflare. Les données des 
   if ($attendu -notmatch '^[0-9a-f]{40}$') { throw 'Colle le SHA complet (40 caractères)' }
   $copie = Join-Path $env:USERPROFILE "sayless-verif-$($attendu.Substring(0, 7))"
   if (Test-Path $copie) { throw "Ce dossier existe déjà : $copie" }
-  git clone --single-branch --branch claude/verification-v2 https://github.com/Ryaax93/sayless.git $copie
+  git clone -c core.autocrlf=false --single-branch --branch claude/verification-v2 https://github.com/Ryaax93/sayless.git $copie
   if ($LASTEXITCODE -ne 0) { throw 'Copie impossible' }
   Set-Location $copie
   if ((git rev-parse HEAD) -ne $attendu) { throw "Version inattendue : $(git rev-parse HEAD)" }

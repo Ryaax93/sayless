@@ -1,0 +1,20 @@
+# Fins de ligne : LF partout, y compris dans une copie extraite sous Windows.
+# Sans ce fichier, Git pour Windows (core.autocrlf=true par défaut) extrait les fichiers texte en
+# CRLF : les migrations SQL appliquées depuis le PC et les textes comparés par les tests diffèrent
+# alors de la CI, qui extrait en LF. Le dépôt ne contient que des fichiers texte en LF ; ce fichier
+# ne modifie aucun contenu, seulement la façon de l'extraire.
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.zip binary

@@ -239,7 +239,7 @@ Deux options, à trancher avec le fondateur :
 | Tests | Ce qui est vérifié |
 | --- | --- |
 | BC10 | Abonnements : appel en cours vu par un autre appareil, bail expiré pendant l'appel, réponse perdue avec liste en retard, confirmation trop tôt ignorée, reprise de l'abonnement apparu |
-| BC11 | Restauration : commande impayée dans la copie puis payée et rejouée, décisions « existe » et « aucun envoi », nouvelle restauration, commande nouvelle libre, copie antérieure à 0012, copie sans commande inchangée |
+| BC11 | Restauration : commande impayée dans la copie puis payée et rejouée, décisions « existe » et « aucun envoi », nouvelle restauration, commande nouvelle libre, copie antérieure à 0012 (table identique à celle de 0014, migration extraite en LF comme en CRLF), copie sans commande inchangée |
 | BC12 | Registre hors base : retour arrière sans la barrière, commande absente de la copie recréée par le rejeu (lien 1.0), KV illisible, refusé ou absent hors des bancs |
 | BC13 | `ENVIRONMENT` absent : webhook, STUDIO, tâche planifiée et boutique refusés |
 | BC14 | Migration 0014 sur base 0013 peuplée, collision annulée, vrai Wrangler local (quatorze migrations) |

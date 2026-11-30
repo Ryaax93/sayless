@@ -229,12 +229,31 @@ test('BC11 restauration : commande impayée dans la copie puis payée, copie ant
   assert.deepEqual(await restoreDatabase(back, ancient, { now: 100 }), []);
   await migrate(back, files.filter((n) => n >= '0012'));
   assert.deepEqual((await back.prepare('SELECT order_id, state FROM shipping_restore_holds').all()).results, [{ order_id: 'ord-ancienne', state: 'pending' }]);
-  const viaMigration = await emptyDatabase();
-  await migrate(viaMigration, files);
-  const ddl = async (d) => (await d.prepare(`SELECT sql FROM sqlite_master WHERE name = 'shipping_restore_holds'`).first()).sql;
-  assert.equal(await ddl(back), await ddl(viaMigration), 'table créée par la restauration identique à celle de 0014');
+  // Même table que 0014, quelle que soit la fin de ligne du fichier de migration : Git pour Windows
+  // peut l'extraire en CRLF, et SQLite garde le texte tel quel. Comparaison stricte du texte (fins
+  // de ligne seules ramenées à LF : colonnes, types, clés et CHECK compris) et de la structure.
+  const eol = (text) => text.replace(/\r\n?/g, '\n');
   const migration = await readFile(new URL('../../backend/migrations/0014_boxtal_restauration_tentatives.sql', import.meta.url), 'utf8');
-  assert.ok(migration.includes(`${RESTORE_HOLDS_TABLE};`), 'même définition dans la migration');
+  assert.ok(eol(migration).includes(`${RESTORE_HOLDS_TABLE};`), 'même définition dans la migration');
+  const shape = async (d) => ({
+    sql: (await d.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'shipping_restore_holds'`).first()).sql,
+    columns: (await d.prepare('PRAGMA table_info(shipping_restore_holds)').all()).results,
+    indexes: (await d.prepare('PRAGMA index_list(shipping_restore_holds)').all()).results.map(({ name, unique, origin, partial }) => ({ name, unique, origin, partial })),
+  });
+  const restoredShape = await shape(back);
+  assert.ok(!restoredShape.sql.includes('\r'), 'table de la restauration écrite en LF');
+  for (const ending of ['\n', '\r\n']) {
+    const text = eol(migration).replace(/\n/g, ending);
+    const viaMigration = await emptyDatabase();
+    await migrate(viaMigration, files.filter((n) => n < '0014'));
+    await viaMigration.batch(text.split('--> statement-breakpoint').map((x) => x.trim()).filter(Boolean).map((x) => viaMigration.prepare(x)));
+    const migrated = await shape(viaMigration);
+    assert.equal(migrated.sql.includes('\r\n'), ending === '\r\n', 'texte de la migration gardé tel quel par SQLite');
+    assert.equal(eol(restoredShape.sql), eol(migrated.sql), `table créée par la restauration identique à celle de 0014 (${ending === '\n' ? 'LF' : 'CRLF'})`);
+    assert.deepEqual(restoredShape.columns, migrated.columns);
+    assert.deepEqual(restoredShape.indexes, migrated.indexes);
+    assert.equal(restoredShape.columns.length, 7);
+  }
   // 6. Copie sans commande : rien n'est écrit, la base restaurée reste identique à la copie.
   const empty = await emptyDatabase();
   await migrate(empty, files);

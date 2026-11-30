@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 2026-11-30 — Claude : fins de ligne LF et CRLF (bloc A du fondateur sur b7f1543)
+
+- **Constat sur ton PC Windows** (bloc A sur `b7f1543`) : 316 tests sur 317, seul BC11 échoue (ligne 235). Réussis : 13 contrôles commerciaux, les 22 contrôles Boxtal de Work, D1-W1 sans erreur de transport, t01 (59,47 s), t02 (59,65 s), migration 0014 et BC12. Le bloc s'est arrêté sur BC11 : les suites suivantes et l'audit npm n'ont pas tourné.
+- **Cause :** Git pour Windows extrait la copie en CRLF (`core.autocrlf=true` par défaut) ; la CI extrait en LF. SQLite garde le texte d'une migration tel quel : la table créée par 0014 portait des CRLF, celle créée par la restauration des LF (texte du code). Colonnes, types, clés et contraintes identiques : défaut du test, pas du produit.
+- **BC11 corrigé :** texte du schéma comparé à l'identique, fins de ligne seules ramenées à LF ; structure comparée en plus (`PRAGMA table_info`, `PRAGMA index_list`) ; migration 0014 appliquée en LF puis en CRLF dans le test, donc vérifiée aussi par la CI. Aucune vérification relâchée sur les colonnes, types, clés ou `CHECK`.
+- **Configuration Git :** nouveau `.gitattributes` (`* text=auto eol=lf`, binaires exclus) : toute extraction se fait en LF, même sous Windows avec le réglage par défaut. Aucun contenu modifié : tous les fichiers texte du dépôt étaient déjà en LF. Le bloc A clone aussi avec `-c core.autocrlf=false`, comme les procédures de mise à jour.
+- **Vérifié sur une copie du dépôt entièrement convertie en CRLF :** BC10 à BC14 5/5, intégration 13/13, revues 4, 2, 6 et 1, WebAuthn 25/25, contrôles Boxtal de Work 16/16 et 6/6.
+- Aucun déploiement ni fusion, aucun achat ; aucun fichier de la boutique modifié.
+
 ## 2026-11-30 — Claude : corrections du second contre-audit Boxtal (BX2-R1, BX2-R2)
 
 Mission du fondateur du 29 novembre à 23 h 25, après le verdict NO GO de Work sur `fb52dad`. Base : `43976e5` (branche de Work reprise telle quelle). Détail : `docs/CORRECTIONS-BOXTAL-2-CLAUDE.md` ; mis à jour : `docs/BOXTAL.md`, `docs/DONNEES-ET-SAUVEGARDES.md` (protocole Time Travel), `docs/AUDIT-V2-CLAUDE.md` (section 20), `docs/NOTIFICATIONS-PUSH.md`, `backend/README.md`, `docs/OWNERSHIP.md`.
