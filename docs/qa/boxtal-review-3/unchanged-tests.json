@@ -1,0 +1,47 @@
+{
+  "previous_audit": "43976e548f5a70ac494b52bdc720053298d011a9",
+  "audited_commit": "f4440d604d618644dca7b81183e6e6b39ec69e37",
+  "checks": [
+    {
+      "path": "package-lock.json",
+      "sha256": "fb5750b76163ad57cd33ad7873be6de187890089df4326d8350b6d811aca5c5c",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/backend/boxtal-sim.mjs",
+      "sha256": "831677fb6ae9c278bbc24bf97bb7a19136a455fcab2a1868b60333bd9eb88915",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-integrity.test.mjs",
+      "sha256": "e59d33808a4c58abd0daa0420a69c7b3aa8d0ab23b6e779eaa788ef84762c8b0",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-migrations.test.mjs",
+      "sha256": "a90d6da90c9c6c2bba82df36d71a42f1b88c56c0dc183b3ec1fdd5f34c30d52e",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-open-issues.test.mjs",
+      "sha256": "b633ae2a07cdede91e7ce12998aec96b33f2c1c67a4e9e33b874ecff497e1e2e",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-review-helpers.mjs",
+      "sha256": "86d037aca3856ea85b92528cf80adc8aa8ef7d9943533d1e868fba899976d132",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-second-integrity.test.mjs",
+      "sha256": "0753acbb09ebd6932faa909200f3e96867a0ff19de3affe991f44f0b567cf95e",
+      "identical_to_previous_audit": true
+    },
+    {
+      "path": "tests/review/boxtal-second-open-issues.test.mjs",
+      "sha256": "ed49553fb664bf4f27eabcc3f7f9e81324e4810ee45dafbd4fe202d57552a87a",
+      "identical_to_previous_audit": true
+    }
+  ],
+  "exception": "tests/backend/helpers.mjs : ajout de 0014 à la liste des migrations, aucun autre changement ; les 22 assertions Work restent inchangées."
+}

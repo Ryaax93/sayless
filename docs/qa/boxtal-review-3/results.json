@@ -1,0 +1,316 @@
+{
+  "audited_commit": "f4440d604d618644dca7b81183e6e6b39ec69e37",
+  "date": "2026-12-03",
+  "platform": "Linux x64",
+  "node": "v24.22.3",
+  "npm": "11.19.1",
+  "baseline": [
+    {
+      "step": "npm-test",
+      "exit_code": 0,
+      "seconds": 109.3,
+      "tests": [
+        74,
+        16,
+        171,
+        13
+      ],
+      "pass": [
+        74,
+        16,
+        171,
+        13
+      ],
+      "fail": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "step": "review",
+      "exit_code": 0,
+      "seconds": 1.7,
+      "tests": [
+        4
+      ],
+      "pass": [
+        4
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-v13",
+      "exit_code": 0,
+      "seconds": 1.4,
+      "tests": [
+        2
+      ],
+      "pass": [
+        2
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-v14",
+      "exit_code": 0,
+      "seconds": 2.8,
+      "tests": [
+        6
+      ],
+      "pass": [
+        6
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-risks",
+      "exit_code": 0,
+      "seconds": 1.0,
+      "tests": [
+        1
+      ],
+      "pass": [
+        1
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-push",
+      "exit_code": 0,
+      "seconds": 8.9,
+      "tests": [
+        15
+      ],
+      "pass": [
+        15
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-push2",
+      "exit_code": 0,
+      "seconds": 10.5,
+      "tests": [
+        10
+      ],
+      "pass": [
+        10
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-push3",
+      "exit_code": 0,
+      "seconds": 3.1,
+      "tests": [
+        5
+      ],
+      "pass": [
+        5
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-apple",
+      "exit_code": 0,
+      "seconds": 3.1,
+      "tests": [
+        3
+      ],
+      "pass": [
+        3
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-boxtal",
+      "exit_code": 0,
+      "seconds": 9.6,
+      "tests": [
+        16
+      ],
+      "pass": [
+        16
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-boxtal2",
+      "exit_code": 0,
+      "seconds": 3.5,
+      "tests": [
+        6
+      ],
+      "pass": [
+        6
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "review-d1",
+      "exit_code": 0,
+      "seconds": 26.1,
+      "tests": [
+        1
+      ],
+      "pass": [
+        1
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "webauthn",
+      "exit_code": 0,
+      "seconds": 13.3,
+      "tests": [
+        25
+      ],
+      "pass": [
+        25
+      ],
+      "fail": [
+        0
+      ]
+    },
+    {
+      "step": "build-storefront",
+      "exit_code": 0,
+      "seconds": 0.1,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    },
+    {
+      "step": "build-test",
+      "exit_code": 0,
+      "seconds": 0.1,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    },
+    {
+      "step": "build-cloudflare",
+      "exit_code": 0,
+      "seconds": 1.7,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    },
+    {
+      "step": "free-plan",
+      "exit_code": 0,
+      "seconds": 0.0,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    },
+    {
+      "step": "audit",
+      "exit_code": 1,
+      "seconds": 6.3,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    },
+    {
+      "step": "audit-prod",
+      "exit_code": 0,
+      "seconds": 3.8,
+      "tests": [],
+      "pass": [],
+      "fail": []
+    }
+  ],
+  "existing_test_total": 368,
+  "commercial_checks": 13,
+  "extra_runs": [
+    {
+      "run": "new-all",
+      "tests": [
+        8
+      ],
+      "pass": [
+        5
+      ],
+      "fail": [
+        3
+      ],
+      "diagnostics": [
+        "ℹ {\"identicalTextFiles\":333,\"identicalBinaryFiles\":20,\"crlfTextFiles\":0}",
+        "[banc] Guichet D1 : {\"slots\":16,\"peak\":8,\"peak_queued\":0,\"active\":0,\"queued\":0}",
+        "ℹ {\"result\":\"created\",\"staleReads\":1,\"providerPurchases\":2,\"restoreHolds\":0}",
+        "ℹ {\"ledgerPointsToOlderAttempt\":true,\"ledgerPointsToLatestAttempt\":false,\"result\":\"created\",\"providerPurchases\":2}",
+        "ℹ {\"status\":200,\"created\":2,\"staleLists\":2,\"originalIdsStillPresent\":true,\"remoteSubscriptions\":4}",
+        "[banc] Guichet D1 : {\"slots\":16,\"peak\":1,\"peak_queued\":0,\"active\":0,\"queued\":0}"
+      ]
+    },
+    {
+      "run": "new-issues-unlimited",
+      "tests": [
+        3
+      ],
+      "pass": [
+        0
+      ],
+      "fail": [
+        3
+      ],
+      "diagnostics": [
+        "ℹ {\"result\":\"created\",\"staleReads\":1,\"providerPurchases\":2,\"restoreHolds\":0}",
+        "ℹ {\"ledgerPointsToOlderAttempt\":true,\"ledgerPointsToLatestAttempt\":false,\"result\":\"created\",\"providerPurchases\":2}",
+        "ℹ {\"status\":200,\"created\":2,\"staleLists\":2,\"originalIdsStillPresent\":true,\"remoteSubscriptions\":4}",
+        "[banc] Guichet D1 : {\"slots\":\"illimité\",\"peak\":1,\"peak_queued\":0,\"active\":0,\"queued\":0}"
+      ]
+    },
+    {
+      "run": "existing-unlimited",
+      "tests": [
+        7
+      ],
+      "pass": [
+        7
+      ],
+      "fail": [
+        0
+      ],
+      "diagnostics": [
+        "ℹ {\"calls\":64,\"failed\":1,\"peak\":64,\"slots\":\"illimité\",\"active\":0,\"queued\":0}",
+        "[banc] Guichet D1 : {\"slots\":\"illimité\",\"peak\":64,\"peak_queued\":0,\"active\":0,\"queued\":0}",
+        "ℹ {\"snapshotStatus\":\"pending\",\"replayedStatus\":\"paid\",\"result\":\"held\",\"purchaseRequests\":1,\"providerPurchases\":1}",
+        "ℹ {\"statuses\":[409,200],\"remoteSubscriptions\":2,\"databaseSubscriptions\":2}",
+        "[banc] Guichet D1 : {\"slots\":\"illimité\",\"peak\":1,\"peak_queued\":0,\"active\":0,\"queued\":0}",
+        "ℹ Checkout {\"200:ok\":26,\"409:held\":274} ; webhook {\"200\":130} ; transport D1 : 0 erreur.",
+        "[banc] Guichet D1 : {\"slots\":\"illimité\",\"peak\":300,\"peak_queued\":0,\"active\":0,\"queued\":0}"
+      ]
+    }
+  ],
+  "d1_transport_warnings": [],
+  "builds": "Boutique, boutique TEST fermée, STUDIO et Worker --dry-run, fonctions Pages : réussite ; aucun déploiement.",
+  "limits": "Worker 1183 Kio, Pages 163 Kio ; CPU hébergé non mesuré.",
+  "network": "Fournisseurs simulés, D1 locale ; pas de compte Cloudflare ou Boxtal consulté.",
+  "note": "Les réexécutions ne s’ajoutent pas au total distinct. Les erreurs des nouveaux tests sont les trois assertions métier attendues, pas des erreurs de transport."
+}

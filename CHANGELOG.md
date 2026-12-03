@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 2026-12-03 — Work : troisième contre-audit Boxtal, f4440d6 exclusivement
+
+- Branche d’audit `work/audit-boxtal-3-f4440d6`, basée directement sur `f4440d604d618644dca7b81183e6e6b39ec69e37`. Aucun correctif applicatif : tests, rapport, transmission et synthèses de preuves seulement.
+- BX2-R1 et BX2-R2 corrigés sur les scénarios originaux ; 22/22 contrôles Work inchangés. Suites existantes rejouées : 368/368, plus 13 contrôles commerciaux. Cinq nouveaux contrôles d’intégrité réussis ; trois nouvelles anomalies reproduites, soit 373/376 tests distincts.
+- Verdict **NO GO pour le Bloc C Cloudflare TEST** : cache KV négatif après restauration/rejeu autorisant un deuxième bordereau (BX3-R1), écriture tardive d’une décision qui écrase la preuve de l’achat récent (BX3-R2), recréation d’abonnements déjà confirmés si la liste les omet (BX3-R3). Fournisseurs simulés, aucun achat externe. Mêmes trois échecs sans limiteur D1.
+- Migration 0014, sessions/passkey logicielle, push, VAPID et copie chiffrée préservés ; écriture KV partielle bloquée avant achat ; rotation des copies conservant le registre. Accord motivé sur BC11 et `.gitattributes` (extraction autocrlf=true identique, 333 textes LF et 20 binaires au SHA audité).
+- Compilations locales réussies, Worker 1 183 Kio et Pages 163 Kio. D1-W1 sans limite : pic 300, 130/130 webhooks HTTP 200, zéro erreur de transport.
+- Audit npm du jour : trois entrées élevées dues à une seule faille `ws@8.21.0` dans Miniflare/Wrangler ; zéro hors développement. Diffère des résultats historiques Windows/CI vérifiés ; verrou inchangé, aucune dépendance remplacée pendant l’audit.
+- Rapport : `docs/CONTRE-AUDIT-BOXTAL-3-WORK.md` ; transmission et commandes PowerShell : `docs/HANDOFF-BOXTAL-3-WORK.md` ; synthèses sans journal personnel : `docs/qa/boxtal-review-3/`. Nouveaux tests exécutés sous Linux seulement ; ancienne CI Windows ne les couvre pas.
+- Aucun déploiement, fusion, achat, dépense ou accès aux secrets ; aucune modification de main, v2, des branches de Claude ou de la boutique publique.
+
 ## 2026-11-30 — Claude : fins de ligne LF et CRLF (bloc A du fondateur sur b7f1543)
 
 - **Constat sur ton PC Windows** (bloc A sur `b7f1543`) : 316 tests sur 317, seul BC11 échoue (ligne 235). Réussis : 13 contrôles commerciaux, les 22 contrôles Boxtal de Work, D1-W1 sans erreur de transport, t01 (59,47 s), t02 (59,65 s), migration 0014 et BC12. Le bloc s'est arrêté sur BC11 : les suites suivantes et l'audit npm n'ont pas tourné.
